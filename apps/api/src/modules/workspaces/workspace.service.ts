@@ -403,6 +403,57 @@ export class WorkspaceService {
       botUsername,
     };
   }
+
+  /**
+   * Lists cursor-paginated WorkspaceAuditLog entries strictly scoped to `workspaceId`.
+   * Supports filtering by `action` prefix (e.g. `member.`, `wallet.`, `apikey.`),
+   * `actorUserId`, and optional ISO date range (`from` / `to`).
+   */
+  async listAuditLogs(
+    workspaceId: string,
+    options: {
+      limit?: number;
+      cursor?: string;
+      action?: string;
+      actorUserId?: string;
+      from?: Date;
+      to?: Date;
+    } = {},
+  ) {
+    const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
+    const where: Record<string, unknown> = { workspaceId };
+
+    if (options.action) {
+      where.action = { startsWith: options.action };
+    }
+    if (options.actorUserId) {
+      where.actorUserId = options.actorUserId;
+    }
+    if (options.from || options.to) {
+      where.createdAt = {
+        ...(options.from ? { gte: options.from } : {}),
+        ...(options.to ? { lte: options.to } : {}),
+      };
+    }
+
+    const rows = await prisma.workspaceAuditLog.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      ...(options.cursor
+        ? {
+            cursor: { id: options.cursor },
+            skip: 1,
+          }
+        : {}),
+    });
+
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? items[items.length - 1]?.id ?? null : null;
+
+    return { items, nextCursor };
+  }
 }
 
 export const workspaceService = new WorkspaceService();

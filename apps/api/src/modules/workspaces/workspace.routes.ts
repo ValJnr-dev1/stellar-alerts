@@ -210,6 +210,47 @@ export async function workspaceRoutes(app: FastifyInstance) {
     },
   );
 
+  app.get<{
+    Params: { workspaceId: string };
+    Querystring: {
+      limit?: string;
+      cursor?: string;
+      action?: string;
+      actorUserId?: string;
+      from?: string;
+      to?: string;
+    };
+  }>(
+    '/workspaces/:workspaceId/audit-logs',
+    { preHandler: [resolveWorkspaceContext, requireWorkspacePermission('members:manage')] },
+    async (request, reply) => {
+      if (request.workspaceContext?.workspaceId !== request.params.workspaceId) {
+        throw new AuthorizationError();
+      }
+      const querySchema = z.object({
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        cursor: z.string().trim().min(1).optional(),
+        action: z.string().trim().min(1).max(64).optional(),
+        actorUserId: z.string().trim().min(1).optional(),
+        from: z.string().datetime().optional(),
+        to: z.string().datetime().optional(),
+      });
+      const parsed = querySchema.safeParse(request.query);
+      if (!parsed.success) throw zodValidationError(parsed);
+
+      const result = await workspaceService.listAuditLogs(request.params.workspaceId, {
+        limit: parsed.data.limit,
+        cursor: parsed.data.cursor,
+        action: parsed.data.action,
+        actorUserId: parsed.data.actorUserId,
+        from: parsed.data.from ? new Date(parsed.data.from) : undefined,
+        to: parsed.data.to ? new Date(parsed.data.to) : undefined,
+      });
+
+      return reply.send({ success: true, ...result });
+    },
+  );
+
   app.put<{ Params: { workspaceId: string; memberId: string } }>(
     '/workspaces/:workspaceId/members/:memberId/experiences',
     { preHandler: [resolveWorkspaceContext, requireWorkspacePermission('experiences:grant')] },
