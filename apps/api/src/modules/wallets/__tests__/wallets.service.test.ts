@@ -2,17 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WalletsService } from '../wallets.service';
 import { prisma } from '../../../lib/prisma';
 
-vi.mock('../../stellar/sep29-memo-guard.service', () => ({
-  isMemoRequired: vi.fn().mockResolvedValue(false),
-}));
-
 vi.mock('../../../lib/prisma', () => ({
   prisma: {
     wallet: {
       create: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
-      update: vi.fn(),
       delete: vi.fn(),
     },
     user: {
@@ -48,7 +43,6 @@ describe('WalletsService', () => {
           userId: 'u-1',
           publicKey: 'GBPDX2DPUHABCGNHXQRNK5A6NGV5R7T244HJ5CXAWSWVRTZR4WMADE72',
           label: 'Treasury',
-          tags: [],
         },
       });
     });
@@ -95,7 +89,6 @@ describe('WalletsService', () => {
         lastSyncedAt: new Date('2026-09-23T00:00:00.000Z'),
         gapDetectedAt: new Date('2026-09-23T00:00:00.000Z'),
         lastGapLedgerDelta: 42,
-        memoRequired: false,
       });
     });
 
@@ -127,52 +120,21 @@ describe('WalletsService', () => {
     });
   });
 
-  describe('updateWalletMetadata', () => {
-    it('updates nickname, color, and normalized tags while preserving existing metadata', async () => {
-      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({
-        id: 'w-1', userId: 'u-1', metadata: { source: 'import' },
-      } as any);
-      const updated = { id: 'w-1', metadata: { source: 'import', nickname: 'Treasury', colorHex: '#112233', tags: ['Payroll'] }, tags: ['Payroll'] };
-      vi.mocked(prisma.wallet.update).mockResolvedValue(updated as any);
-
-      const result = await walletsService.updateWalletMetadata('u-1', 'w-1', {
-        nickname: 'Treasury', colorHex: '#112233', tags: [' Payroll ', 'payroll'],
-      });
-
-      expect(prisma.wallet.update).toHaveBeenCalledWith({
-        where: { id: 'w-1' },
-        data: { metadata: updated.metadata, tags: ['Payroll'] },
-      });
-      expect(result).toEqual(updated);
-    });
-
-    it('does not update wallets owned by another user', async () => {
-      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'other-user' } as any);
-
-      await expect(walletsService.updateWalletMetadata('u-1', 'w-1', { nickname: 'Private' }))
-        .rejects.toThrow('Wallet not found');
-      expect(prisma.wallet.update).not.toHaveBeenCalled();
-    });
-  });
-
   describe('removeWallet', () => {
     it('removes wallet successfully when owned by the user', async () => {
-      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'u-1', deletedAt: null } as any);
-      vi.mocked(prisma.wallet.update).mockResolvedValue({ id: 'w-1', deletedAt: new Date() } as any);
+      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'u-1' } as any);
+      vi.mocked(prisma.wallet.delete).mockResolvedValue({} as any);
 
       const result = await walletsService.removeWallet('u-1', 'w-1');
       expect(result).toEqual({ success: true });
-      expect(prisma.wallet.update).toHaveBeenCalledWith({
-        where: { id: 'w-1' },
-        data: { deletedAt: expect.any(Date) },
-      });
+      expect(prisma.wallet.delete).toHaveBeenCalledWith({ where: { id: 'w-1' } });
     });
 
     it('throws "Wallet not found" when wallet belongs to another user', async () => {
-      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'other-user', deletedAt: null } as any);
+      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'other-user' } as any);
 
       await expect(walletsService.removeWallet('u-1', 'w-1')).rejects.toThrow('Wallet not found');
-      expect(prisma.wallet.update).not.toHaveBeenCalled();
+      expect(prisma.wallet.delete).not.toHaveBeenCalled();
     });
 
     it('throws "Wallet not found" when wallet does not exist', async () => {
@@ -182,10 +144,10 @@ describe('WalletsService', () => {
     });
 
     it('throws "Wallet not found" when Prisma P2025 error occurs on delete', async () => {
-      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'u-1', deletedAt: null } as any);
+      vi.mocked(prisma.wallet.findUnique).mockResolvedValue({ id: 'w-1', userId: 'u-1' } as any);
       const notFoundError = new Error('Record not found') as any;
       notFoundError.code = 'P2025';
-      vi.mocked(prisma.wallet.update).mockRejectedValue(notFoundError);
+      vi.mocked(prisma.wallet.delete).mockRejectedValue(notFoundError);
 
       await expect(walletsService.removeWallet('u-1', 'w-1')).rejects.toThrow('Wallet not found');
     });

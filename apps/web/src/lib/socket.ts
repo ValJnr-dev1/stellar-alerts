@@ -1,11 +1,9 @@
 import { PaymentDTO, DeliveryEventDTO } from '@stellar-alerts/shared';
 
 export interface WebSocketMessage {
-  type: 'payment' | 'wallet_update' | 'connection' | 'delivery' | 'resync_required';
+  type: 'payment' | 'wallet_update' | 'connection' | 'delivery';
   payload: any;
   timestamp: string;
-  /** Replay cursor of a persisted event (#1207). */
-  id?: string;
 }
 
 export type MessageHandler = (message: WebSocketMessage) => void;
@@ -23,35 +21,18 @@ export class StellarAlertsSocket {
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private isConnecting = false;
   private token: string | null = null;
-  /** Cursor of the last persisted event this client processed; sent on reconnect to resume (#1207). */
-  private lastEventId: string | null = null;
-  /** Recently processed cursors, so a resume that overlaps live delivery does not double-handle events (#1207). */
-  private recentEventIds: Set<string> = new Set();
 
   constructor(url?: string) {
     this.url = url || this.getDefaultUrl();
   }
 
   private getDefaultUrl(): string {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
-    if (apiUrl) {
-      const normalized = apiUrl.replace(/\/+$/, '');
-      if (/^wss?:\/\//i.test(normalized)) {
-        return normalized.endsWith('/ws') ? normalized : `${normalized}/ws`;
-      }
-      if (/^https?:\/\//i.test(normalized)) {
-        const wsBase = normalized.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
-        return wsBase.endsWith('/ws') ? wsBase : `${wsBase}/ws`;
-      }
-      const protocol =
-        typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${protocol}//${normalized}/ws`;
-    }
     if (typeof window === 'undefined') {
       return 'ws://localhost:3001/ws';
     }
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}/ws`;
+    const host = process.env.NEXT_PUBLIC_API_URL || window.location.host;
+    return `${protocol}//${host}/ws`;
   }
 
   /**
@@ -72,11 +53,7 @@ export class StellarAlertsSocket {
     this.isConnecting = true;
 
     try {
-      const params = new URLSearchParams();
-      if (this.token) params.set('token', this.token);
-      if (this.lastEventId) params.set('lastEventId', this.lastEventId);
-      const query = params.toString();
-      const url = query ? `${this.url}?${query}` : this.url;
+      const url = this.token ? `${this.url}?token=${encodeURIComponent(this.token)}` : this.url;
       this.ws = new WebSocket(url);
 
       this.ws.onopen = () => {
@@ -89,15 +66,6 @@ export class StellarAlertsSocket {
       this.ws.onmessage = (event) => {
         try {
           const message: WebSocketMessage = JSON.parse(event.data);
-          if (typeof message.id === 'string') {
-            if (this.recentEventIds.has(message.id)) return;
-            this.recentEventIds.add(message.id);
-            if (this.recentEventIds.size > 500) {
-              const oldest = this.recentEventIds.values().next().value;
-              if (oldest !== undefined) this.recentEventIds.delete(oldest);
-            }
-          }
-          this.trackCursor(message);
           this.handleMessage(message);
         } catch (error) {
           console.error('Failed to parse WebSocket message:', error);
@@ -121,8 +89,8 @@ export class StellarAlertsSocket {
         }
       };
 
-      this.ws.onerror = () => {
-        console.warn(`WebSocket connection error for ${this.url}`);
+      this.ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
         this.isConnecting = false;
       };
     } catch (error) {
@@ -143,25 +111,6 @@ export class StellarAlertsSocket {
     }
     
     this.reconnectAttempts = this.maxReconnectAttempts; // Prevent auto-reconnect
-  }
-
-  /**
-   * Keeps the resume cursor current. A cursor_expired resync means the server no
-   * longer holds the gap, so the caller must reload state and the cursor is cleared.
-   * A queue_overflow resync is recovered by asking the server to replay after the last cursor.
-   */
-  private trackCursor(message: WebSocketMessage): void {
-    if (message.type === 'resync_required') {
-      if (message.payload?.reason === 'cursor_expired') {
-        this.lastEventId = null;
-      } else if (this.lastEventId) {
-        this.send({ type: 'resume', cursor: this.lastEventId });
-      }
-      return;
-    }
-    if (typeof message.id === 'string' && message.id.length > 0) {
-      this.lastEventId = message.id;
-    }
   }
 
   private handleMessage(message: WebSocketMessage): void {

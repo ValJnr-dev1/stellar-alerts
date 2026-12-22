@@ -1,6 +1,4 @@
 import { FilterRuleGroup, PaymentContext, evaluateRuleGroup } from './rules-engine';
-import { ruleCompiler, CompiledRuleFunction } from './rules-engine/compiler';
-import { ruleCompilationCache } from './rules-engine/cache';
 
 /**
  * A normalized payment event, independent of the Horizon/Soroban record
@@ -41,13 +39,6 @@ export interface AlertRuleRecord {
   isActive: boolean;
 }
 
-/**
- * Compiled version of AlertRule with pre-compiled condition function
- */
-export interface CompiledAlertRule extends AlertRuleRecord {
-  compiledCondition?: CompiledRuleFunction;
-}
-
 /** A rule with no walletId applies across all of the user's wallets. */
 export function ruleAppliesToWallet(rule: AlertRuleRecord, walletId: string): boolean {
   return rule.walletId === null || rule.walletId === undefined || rule.walletId === walletId;
@@ -78,35 +69,10 @@ export function ruleAppliesToMemo(rule: AlertRuleRecord, memo?: string | null): 
 }
 
 /**
- * Compiles an alert rule's conditions into a fast closure function
- */
-export function compileAlertRule(rule: AlertRuleRecord): CompiledAlertRule {
-  const compiled: CompiledAlertRule = { ...rule };
-
-  if (rule.conditions) {
-    try {
-      compiled.compiledCondition = ruleCompiler.compile(rule.conditions, `rule-${rule.id}`);
-    } catch (err) {
-      console.warn(`[AlertRuleEvaluator] Failed to compile conditions for rule ${rule.id}:`, err);
-    }
-  }
-
-  return compiled;
-}
-
-/**
- * Compiles multiple alert rules for batch evaluation
- */
-export function compileAlertRules(rules: AlertRuleRecord[]): CompiledAlertRule[] {
-  return rules.map((rule) => compileAlertRule(rule));
-}
-
-/**
  * Evaluates a single AlertRule against a normalized payment event. Inactive
  * rules never match, regardless of their other conditions.
- * Uses compiled closure if available, falls back to interpreted evaluation.
  */
-export function matchesAlertRule(rule: AlertRuleRecord | CompiledAlertRule, event: NormalizedPaymentEvent): boolean {
+export function matchesAlertRule(rule: AlertRuleRecord, event: NormalizedPaymentEvent): boolean {
   if (!rule.isActive) return false;
   if (!ruleAppliesToWallet(rule, event.walletId)) return false;
   if (!ruleAppliesToAsset(rule, event.asset)) return false;
@@ -121,15 +87,7 @@ export function matchesAlertRule(rule: AlertRuleRecord | CompiledAlertRule, even
       fromAddress: event.fromAddress,
       memo: event.memo ?? null,
     };
-
-    // Use compiled condition function if available for better performance
-    const compiledRule = rule as CompiledAlertRule;
-    if (compiledRule.compiledCondition) {
-      if (!ruleCompiler.evaluate(compiledRule.compiledCondition, context)) return false;
-    } else {
-      // Fallback to interpreted evaluation
-      if (!evaluateRuleGroup(rule.conditions, context)) return false;
-    }
+    if (!evaluateRuleGroup(rule.conditions, context)) return false;
   }
 
   return true;
@@ -143,61 +101,11 @@ export function evaluateAlertRules(
   return rules.filter((rule) => matchesAlertRule(rule, event));
 }
 
-/**
- * Optimized batch evaluation that pre-compiles all rules and evaluates a single event
- * against the compiled rules. This is faster when evaluating the same set of rules
- * against many events (typical case in alert processing).
- */
-export function evaluateAlertRulesOptimized(
-  rules: AlertRuleRecord[],
-  event: NormalizedPaymentEvent,
-): AlertRuleRecord[] {
-  const compiled = compileAlertRules(rules);
-  return compiled.filter((rule) => matchesAlertRule(rule, event)).map(({ compiledCondition, ...rule }) => rule);
-}
-
-/**
- * Cached evaluation that uses the compilation cache for repeated rule sets
- * Most efficient for production use where the same rules are evaluated repeatedly
- */
-export function evaluateAlertRulesCached(
-  rules: AlertRuleRecord[],
-  event: NormalizedPaymentEvent,
-): AlertRuleRecord[] {
-  const compiled = ruleCompilationCache.getOrCompileBatch(rules);
-  return compiled.filter((rule) => matchesAlertRule(rule, event)).map(({ compiledCondition, ...rule }) => rule);
-}
-
 export interface AlertRuleEvaluationResult {
   /** IDs of every active rule that matched this event. */
   matchedRuleIds: string[];
   /** True if a notification job was newly enqueued for this event. */
   enqueued: boolean;
-  /** Deterministic per-rule explanations for diagnostics. */
-  traces: AlertRuleDecisionTrace[];
-}
-
-export type AlertRuleTraceReasonCode =
-  | 'MATCHED'
-  | 'RULE_DISABLED'
-  | 'UNSUPPORTED_EVENT'
-  | 'WALLET_MISMATCH'
-  | 'ASSET_MISMATCH'
-  | 'MIN_AMOUNT_NOT_MET'
-  | 'MAX_AMOUNT_NOT_MET'
-  | 'MEMO_MISMATCH'
-  | 'CONDITION_MISMATCH'
-  | 'MALFORMED_CONDITION';
-
-export interface AlertRuleDecisionTrace {
-  ruleId: string;
-  ruleVersion: number;
-  paymentId: string;
-  txHash: string;
-  walletId: string;
-  matched: boolean;
-  reasonCodes: AlertRuleTraceReasonCode[];
-  evaluatedAt: string;
 }
 
 export interface AlertRuleEvaluatorDeps {
@@ -209,60 +117,6 @@ export interface AlertRuleEvaluatorDeps {
   recordDispatch: (paymentId: string, matchedRuleIds: string[]) => Promise<void>;
   /** Enqueues exactly one notification job for the matched event. */
   enqueueAlert: (event: NormalizedPaymentEvent) => Promise<unknown>;
-  /** Persists one bounded diagnostic trace per evaluated rule. Collection failures must be isolated. */
-  recordTrace?: (trace: AlertRuleDecisionTrace) => Promise<void>;
-  /** Optional workspace id for traces and workspace-scoped authorization. */
-  workspaceId?: string;
-}
-
-export function explainAlertRule(
-  rule: AlertRuleRecord | CompiledAlertRule,
-  event: NormalizedPaymentEvent,
-): AlertRuleDecisionTrace {
-  const reasonCodes: AlertRuleTraceReasonCode[] = [];
-  const invalidAmount = Number.isNaN(Number(event.amount));
-
-  if (!event.paymentId || !event.txHash || !event.walletId || invalidAmount) {
-    reasonCodes.push('UNSUPPORTED_EVENT');
-  }
-  if (!rule.isActive) reasonCodes.push('RULE_DISABLED');
-  if (!ruleAppliesToWallet(rule, event.walletId)) reasonCodes.push('WALLET_MISMATCH');
-  if (!ruleAppliesToAsset(rule, event.asset)) reasonCodes.push('ASSET_MISMATCH');
-  if (!meetsMinimumAmount(rule, event.amount)) reasonCodes.push('MIN_AMOUNT_NOT_MET');
-  if (!meetsMaximumAmount(rule, event.amount)) reasonCodes.push('MAX_AMOUNT_NOT_MET');
-  if (!ruleAppliesToMemo(rule, event.memo)) reasonCodes.push('MEMO_MISMATCH');
-
-  if (rule.conditions) {
-    try {
-      const context: PaymentContext = {
-        amount: event.amount,
-        asset: event.asset,
-        fromAddress: event.fromAddress,
-        memo: event.memo ?? null,
-      };
-      const compiledRule = rule as CompiledAlertRule;
-      const conditionMatched = compiledRule.compiledCondition
-        ? ruleCompiler.evaluate(compiledRule.compiledCondition, context)
-        : evaluateRuleGroup(rule.conditions, context);
-      if (!conditionMatched) reasonCodes.push('CONDITION_MISMATCH');
-    } catch {
-      reasonCodes.push('MALFORMED_CONDITION');
-    }
-  }
-
-  const matched = reasonCodes.length === 0;
-  if (matched) reasonCodes.push('MATCHED');
-
-  return {
-    ruleId: rule.id,
-    ruleVersion: rule.version ?? 1,
-    paymentId: event.paymentId,
-    txHash: event.txHash,
-    walletId: event.walletId,
-    matched,
-    reasonCodes,
-    evaluatedAt: new Date().toISOString(),
-  };
 }
 
 /**
@@ -277,34 +131,19 @@ export async function evaluateAndDispatch(
 ): Promise<AlertRuleEvaluationResult> {
   const rules = await deps.findRules(event.userId);
   const matched = evaluateAlertRules(rules, event);
-  const traces = rules.map((rule) => explainAlertRule(rule, event));
-
-  if (deps.recordTrace) {
-    await Promise.allSettled(traces.map(async (trace) => {
-      try {
-        await deps.recordTrace!(trace);
-      } catch (error) {
-        console.error('[AlertRuleEvaluator] Decision trace collection failed', {
-          ruleId: trace.ruleId,
-          paymentId: trace.paymentId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }));
-  }
 
   if (matched.length === 0) {
-    return { matchedRuleIds: [], enqueued: false, traces };
+    return { matchedRuleIds: [], enqueued: false };
   }
 
   const matchedRuleIds = matched.map((rule) => rule.id);
 
   if (await deps.hasDispatched(event.paymentId)) {
-    return { matchedRuleIds: matchedRuleIds, enqueued: false, traces };
+    return { matchedRuleIds, enqueued: false };
   }
 
   await deps.recordDispatch(event.paymentId, matchedRuleIds);
   await deps.enqueueAlert(event);
 
-  return { matchedRuleIds: matchedRuleIds, enqueued: true, traces };
+  return { matchedRuleIds, enqueued: true };
 }

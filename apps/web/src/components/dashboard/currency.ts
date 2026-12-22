@@ -1,6 +1,5 @@
-export type FiatCurrencyCode = 'USD' | 'EUR' | 'GBP';
+export type FiatCurrencyCode = 'USD' | 'EUR' | 'BRL';
 export type CurrencyCode = 'XLM' | FiatCurrencyCode;
-export type TrackedAssetCode = 'XLM' | 'USDC' | 'EURC';
 
 export interface CurrencyOption {
   code: CurrencyCode;
@@ -9,33 +8,22 @@ export interface CurrencyOption {
 }
 
 export const CURRENCY_OPTIONS: CurrencyOption[] = [
-  { code: 'XLM', label: 'Native (XLM)', symbol: 'XLM' },
+  { code: 'XLM', label: 'XLM', symbol: 'XLM' },
   { code: 'USD', label: 'USD', symbol: '$' },
-  { code: 'EUR', label: 'EUR', symbol: '€' },
-  { code: 'GBP', label: 'GBP', symbol: '£' },
+  { code: 'EUR', label: 'EUR', symbol: 'EUR' },
+  { code: 'BRL', label: 'BRL', symbol: 'R$' },
 ];
 
 export const FALLBACK_XLM_RATES: Record<CurrencyCode, number> = {
   XLM: 1,
   USD: 0.12,
   EUR: 0.11,
-  GBP: 0.095,
+  BRL: 0.65,
 };
 
-export type AssetFiatRates = Record<TrackedAssetCode, Record<FiatCurrencyCode, number>>;
-
-export const FALLBACK_ASSET_RATES: AssetFiatRates = {
-  XLM: { USD: 0.12, EUR: 0.11, GBP: 0.095 },
-  USDC: { USD: 1, EUR: 0.92, GBP: 0.79 },
-  EURC: { USD: 1.08, EUR: 1, GBP: 0.86 },
+type CoinGeckoSimplePrice = {
+  stellar?: Partial<Record<Lowercase<FiatCurrencyCode>, number>>;
 };
-
-export const RATE_CACHE_TTL_MS = 5 * 60 * 1000;
-
-type CoinGeckoSimplePrice = Record<
-  'stellar' | 'usd-coin' | 'euro-coin',
-  Partial<Record<Lowercase<FiatCurrencyCode>, number>> | undefined
->;
 
 function normalizeRate(value: unknown, fallback: number): number {
   const rate = Number(value);
@@ -45,83 +33,22 @@ function normalizeRate(value: unknown, fallback: number): number {
 export async function fetchXlmFiatRates(
   fetcher: typeof fetch = fetch
 ): Promise<Record<CurrencyCode, number>> {
-  const assets = await fetchAssetFiatRates(fetcher);
+  const response = await fetcher(
+    'https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd,eur,brl'
+  );
 
-  return { XLM: 1, ...assets.XLM };
-}
-
-const cachedRates = new WeakMap<typeof fetch, { value: AssetFiatRates; fetchedAt: number }>();
-const pendingRates = new WeakMap<typeof fetch, Promise<AssetFiatRates>>();
-
-/** Fetch prices for supported Stellar assets and cache them for five minutes. */
-export async function fetchAssetFiatRates(
-  fetcher: typeof fetch = fetch,
-  now: () => number = Date.now,
-): Promise<AssetFiatRates> {
-  const cached = cachedRates.get(fetcher);
-  if (cached && now() - cached.fetchedAt < RATE_CACHE_TTL_MS) return cached.value;
-  const pending = pendingRates.get(fetcher);
-  if (pending) return pending;
-
-  const request = async (): Promise<AssetFiatRates> => {
-    const response = await fetcher(
-      'https://api.coingecko.com/api/v3/simple/price?ids=stellar,usd-coin,euro-coin&vs_currencies=usd,eur,gbp'
-    );
-    if (!response.ok) throw new Error(`CoinGecko rate request failed with ${response.status}`);
-
-    const data = (await response.json()) as CoinGeckoSimplePrice;
-    return {
-      XLM: {
-        USD: normalizeRate(data.stellar?.usd, FALLBACK_ASSET_RATES.XLM.USD),
-        EUR: normalizeRate(data.stellar?.eur, FALLBACK_ASSET_RATES.XLM.EUR),
-        GBP: normalizeRate(data.stellar?.gbp, FALLBACK_ASSET_RATES.XLM.GBP),
-      },
-      USDC: {
-        USD: normalizeRate(data['usd-coin']?.usd, FALLBACK_ASSET_RATES.USDC.USD),
-        EUR: normalizeRate(data['usd-coin']?.eur, FALLBACK_ASSET_RATES.USDC.EUR),
-        GBP: normalizeRate(data['usd-coin']?.gbp, FALLBACK_ASSET_RATES.USDC.GBP),
-      },
-      EURC: {
-        USD: normalizeRate(data['euro-coin']?.usd, FALLBACK_ASSET_RATES.EURC.USD),
-        EUR: normalizeRate(data['euro-coin']?.eur, FALLBACK_ASSET_RATES.EURC.EUR),
-        GBP: normalizeRate(data['euro-coin']?.gbp, FALLBACK_ASSET_RATES.EURC.GBP),
-      },
-    };
-  };
-
-  const result = request();
-  pendingRates.set(fetcher, result);
-  try {
-    const value = await result;
-    cachedRates.set(fetcher, { value, fetchedAt: now() });
-    return value;
-  } finally {
-    pendingRates.delete(fetcher);
+  if (!response.ok) {
+    throw new Error(`CoinGecko rate request failed with ${response.status}`);
   }
-}
 
-export function convertAssetAmount(
-  amount: number,
-  asset: string | null | undefined,
-  currency: CurrencyCode,
-  rates: AssetFiatRates = FALLBACK_ASSET_RATES,
-): number | null {
-  const code = (asset ?? 'XLM').toUpperCase();
-  if (currency === 'XLM') return code === 'XLM' ? amount : null;
-  if (code !== 'XLM' && code !== 'USDC' && code !== 'EURC') return null;
-  const value = amount * rates[code][currency];
-  return Math.round(value * 100) / 100;
-}
+  const data = (await response.json()) as CoinGeckoSimplePrice;
 
-export function formatAssetAmount(
-  amount: number,
-  asset: string | null | undefined,
-  currency: CurrencyCode,
-  rates: AssetFiatRates = FALLBACK_ASSET_RATES,
-): string {
-  const converted = convertAssetAmount(amount, asset, currency, rates);
-  if (converted !== null) return formatCurrencyAmount(converted, currency);
-  return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${(asset ?? 'XLM').toUpperCase()}`;
+  return {
+    XLM: 1,
+    USD: normalizeRate(data.stellar?.usd, FALLBACK_XLM_RATES.USD),
+    EUR: normalizeRate(data.stellar?.eur, FALLBACK_XLM_RATES.EUR),
+    BRL: normalizeRate(data.stellar?.brl, FALLBACK_XLM_RATES.BRL),
+  };
 }
 
 export function convertXlmAmount(
@@ -142,7 +69,7 @@ export function formatCurrencyAmount(amount: number, currency: CurrencyCode): st
     })} XLM`;
   }
 
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,

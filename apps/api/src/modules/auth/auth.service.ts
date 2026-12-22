@@ -1,8 +1,5 @@
 import { prisma } from '../../lib/prisma';
 import { env } from '../../config/env';
-import { AuthorizationError } from '../../lib/errors';
-import { workspaceService } from '../workspaces/workspace.service';
-import { decryptPersonalField, maskPhone, maskTelegramChatId } from '../../utils/privacy';
 import {
   generateMagicToken,
   generateSessionToken,
@@ -32,6 +29,7 @@ import {
 } from '../../utils/telegram';
 import jwt from 'jsonwebtoken';
 import { redis } from '../../lib/redis';
+import { workspaceWalletService } from '../wallets/workspace-wallet.service';
 
 const DID_CHALLENGE_TTL_SECONDS = 5 * 60;
 // In-memory fallback when Redis is unavailable (degraded mode)
@@ -43,7 +41,7 @@ export interface AuthSessionResponse {
   refreshToken: string;
   familyId: string;
   expiresIn: number;
-  user: { id: string; email: string; did?: string };
+  user: { id: string; email: string; did?: string; workspaceId?: string };
   telegram?: TelegramUser;
 }
 
@@ -102,27 +100,22 @@ export class AuthService {
       throw new Error('Invalid or expired token');
     }
 
-    // Atomically consume the jti: DEL returns 1 only for the single caller that
-    // actually removed the key, so concurrent or replayed verifications of the
-    // same link are rejected. If Redis cannot confirm consumption we fail closed
-    // everywhere except local test/dev, where Redis is commonly not running.
     const redisKey = `magic_token:${decoded.jti}`;
-    let consumed: number | null = 0;
+    let tokenStatus: string | null = 'valid';
     try {
-      consumed = await redis.del(redisKey);
-    } catch (err: any) {
-      const allowOffline = process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development';
-      if (!allowOffline) {
-        console.error('[AuthService] Unable to consume magic token jti:', err?.message);
-        throw new Error('Invalid or expired token');
-      }
-      consumed = null; // Redis offline in test/dev: skip single-use enforcement
+      tokenStatus = await redis.get(redisKey);
+    } catch {
+      // Redis offline: proceed with verification in test/dev
     }
 
-    if (consumed !== null && consumed !== 1) {
+    if (!tokenStatus) {
       console.error('[AuthService] Token already used or expired (jti not found in Redis):', decoded.jti);
       throw new Error('Invalid or expired token');
     }
+
+    try {
+      await redis.del(redisKey);
+    } catch {}
 
     try {
       const user = await prisma.user.upsert({
@@ -130,6 +123,30 @@ export class AuthService {
         update: {},
         create: { email: decoded.email },
       });
+
+      let workspace = await prisma.workspace.findFirst({
+        where: { ownerId: user.id },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      if (!workspace) {
+        try {
+          workspace = await prisma.workspace.create({
+            data: { ownerId: user.id, name: 'Personal', slug: `personal-${user.id}` },
+            select: { id: true },
+          });
+        } catch (error) {
+          // Another login request may have created the user's personal workspace
+          // concurrently; read that row instead of failing sign-in.
+          workspace = await prisma.workspace.findFirst({
+            where: { ownerId: user.id },
+            orderBy: { createdAt: 'asc' },
+            select: { id: true },
+          });
+          if (!workspace) throw error;
+        }
+      }
+      await workspaceWalletService.syncUserWallets(workspace.id, user.id);
 
       const session = await this.issueSession(user.id, user.email);
 
@@ -142,7 +159,7 @@ export class AuthService {
         refreshToken: session.refreshToken,
         familyId: session.familyId,
         expiresIn: session.expiresIn,
-        user: { id: user.id, email: user.email },
+        user: { id: user.id, email: user.email, workspaceId: workspace.id },
       };
     } catch (dbError: any) {
       console.error('[AuthService] Database error during magic link verification:', dbError);
@@ -214,18 +231,8 @@ export class AuthService {
     }
 
     try {
-      const deleted = await redis.del(challengeKey);
-      if (deleted === 0) {
-        throw new Error('DID challenge expired or not requested');
-      }
-    } catch (err: unknown) {
-      if (err instanceof Error && err.message === 'DID challenge expired or not requested') {
-        throw err;
-      }
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('DID challenge expired or not requested');
-      }
-    }
+      await redis.del(challengeKey);
+    } catch {}
 
     const syntheticEmail = `${parsed.address.toLowerCase().substring(0, 20)}@did.stellar-alerts.org`;
 
@@ -323,22 +330,9 @@ export class AuthService {
   }
 
   /**
-   * Explicitly revokes a session family by ID (enforcing ownership when `ownerUserId` is supplied).
+   * Explicitly revokes a session family by ID.
    */
-  async revokeSessionFamily(
-    familyId: string,
-    ownerUserId?: string,
-    reason = 'USER_REVOKED_FAMILY',
-  ): Promise<void> {
-    if (ownerUserId) {
-      const session = await prisma.refreshSession.findUnique({
-        where: { familyId },
-        select: { userId: true },
-      });
-      if (!session || session.userId !== ownerUserId) {
-        throw new AuthorizationError('Cannot revoke a session family you do not own');
-      }
-    }
+  async revokeSessionFamily(familyId: string, reason = 'USER_REVOKED_FAMILY'): Promise<void> {
     await revokeFamily(familyId, reason);
   }
 
@@ -348,6 +342,7 @@ export class AuthService {
       include: {
         wallets: true,
         notifyPrefs: true,
+        workspaces: { select: { id: true }, orderBy: { createdAt: 'asc' } },
       },
     });
 
@@ -355,48 +350,11 @@ export class AuthService {
       throw new Error('User not found');
     }
 
-    const { mfaSecret: _mfaSecret, ...safeUser } = user as typeof user & {
-      mfaSecret?: unknown;
-    };
-    const activeWallets = Array.isArray(safeUser.wallets)
-      ? safeUser.wallets.filter((w) => !(w as { deletedAt?: Date | null }).deletedAt)
-      : safeUser.wallets;
-
-    const safeNotifyPrefs =
-      safeUser.notifyPrefs && typeof safeUser.notifyPrefs === 'object'
-        ? {
-            ...safeUser.notifyPrefs,
-            telegramChatId: safeUser.notifyPrefs.telegramChatId
-              ? maskTelegramChatId(
-                  decryptPersonalField(safeUser.notifyPrefs.telegramChatId) ??
-                    safeUser.notifyPrefs.telegramChatId,
-                )
-              : safeUser.notifyPrefs.telegramChatId,
-            whatsappNumber: safeUser.notifyPrefs.whatsappNumber
-              ? maskPhone(
-                  decryptPersonalField(safeUser.notifyPrefs.whatsappNumber) ??
-                    safeUser.notifyPrefs.whatsappNumber,
-                )
-              : safeUser.notifyPrefs.whatsappNumber,
-          }
-        : safeUser.notifyPrefs;
-
-    let workspaces: Awaited<ReturnType<typeof workspaceService.listUserWorkspaces>> | undefined;
-    if (typeof (prisma as unknown as { workspaceMember?: { findMany?: unknown } }).workspaceMember?.findMany === 'function') {
-      try {
-        await workspaceService.ensureDefaultWorkspaceForUser(userId, 'personal');
-        workspaces = await workspaceService.listUserWorkspaces(userId);
-      } catch {
-        // Keep /auth/me resilient in partially mocked unit test environments
-      }
+    for (const workspace of user.workspaces) {
+      await workspaceWalletService.syncUserWallets(workspace.id, userId);
     }
 
-    return {
-      ...safeUser,
-      wallets: activeWallets,
-      notifyPrefs: safeNotifyPrefs,
-      ...(workspaces ? { workspaces } : {}),
-    };
+    return user;
   }
 }
 

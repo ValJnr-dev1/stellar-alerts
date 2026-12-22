@@ -1,50 +1,8 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { alertRuleRepository } from '../../repositories/alert-rule.repository';
 import { AuthenticationError, NotFoundError, ValidationError } from '../../lib/errors';
-import { rulesService, type ListRulePresetsQuery } from '../rules/rules.service';
-import type { AmmNetwork, AmmProtocol, AmmRulePreset } from '../rules/presets/amm-presets';
-
-const PROTOCOLS: readonly AmmProtocol[] = ['soroswap', 'phoenix', 'aqua'];
-const NETWORKS: readonly AmmNetwork[] = ['mainnet', 'testnet'];
-const EVENT_KINDS: readonly AmmRulePreset['eventKind'][] = [
-  'swap',
-  'liquidityDeposit',
-  'liquidityWithdrawal',
-  'poolCreated',
-];
 
 export class AlertRulesController {
-  async getPresets(request: FastifyRequest, reply: FastifyReply) {
-    const query = (request.query ?? {}) as Record<string, unknown>;
-    const filter: ListRulePresetsQuery = {};
-
-    if (query.protocol !== undefined) {
-      if (typeof query.protocol !== 'string' || !PROTOCOLS.includes(query.protocol as AmmProtocol)) {
-        throw new ValidationError('Invalid protocol filter');
-      }
-      filter.protocol = query.protocol as AmmProtocol;
-    }
-
-    if (query.network !== undefined) {
-      if (typeof query.network !== 'string' || !NETWORKS.includes(query.network as AmmNetwork)) {
-        throw new ValidationError('Invalid network filter');
-      }
-      filter.network = query.network as AmmNetwork;
-    }
-
-    if (query.eventKind !== undefined) {
-      if (typeof query.eventKind !== 'string' || !EVENT_KINDS.includes(query.eventKind as AmmRulePreset['eventKind'])) {
-        throw new ValidationError('Invalid eventKind filter');
-      }
-      filter.eventKind = query.eventKind as AmmRulePreset['eventKind'];
-    }
-
-    return reply.send({
-      success: true,
-      presets: rulesService.listPresets(filter),
-    });
-  }
-
   async createRule(request: FastifyRequest, reply: FastifyReply) {
     if (!request.user) {
       throw new AuthenticationError('User not authenticated');
@@ -183,42 +141,6 @@ export class AlertRulesController {
       success: true,
       migrated: Boolean(rule),
       rule: rule ?? null,
-    });
-  }
-
-  async getDecisionTraces(request: FastifyRequest, reply: FastifyReply) {
-    if (!request.user) throw new AuthenticationError('User not authenticated');
-    if (!request.workspaceContext) throw new AuthenticationError('Workspace context required');
-
-    const { id } = request.params as { id: string };
-    const rule = await alertRuleRepository.findRuleById(id, request.user.id);
-    if (!rule) throw new NotFoundError('Alert rule not found');
-
-    const query = request.query as { cursor?: string; limit?: string };
-    const limit = query.limit === undefined ? 20 : Number(query.limit);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new ValidationError('limit must be an integer between 1 and 100');
-    }
-
-    const retentionDaysRaw = process.env.ALERT_RULE_TRACE_RETENTION_DAYS;
-    const retentionDays = retentionDaysRaw === undefined ? 30 : Number(retentionDaysRaw);
-    if (Number.isFinite(retentionDays)) {
-      await alertRuleRepository.cleanupDecisionTraces(retentionDays);
-    }
-
-    const page = await alertRuleRepository.findDecisionTraces(
-      id,
-      { userId: request.user.id, workspaceId: request.workspaceContext.workspaceId },
-      { cursor: query.cursor, limit },
-    );
-    return reply.send({
-      success: true,
-      items: page.items,
-      pagination: {
-        limit,
-        nextCursor: page.nextCursor,
-        hasNextPage: page.hasNextPage,
-      },
     });
   }
 }

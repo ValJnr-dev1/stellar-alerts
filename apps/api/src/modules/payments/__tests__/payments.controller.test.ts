@@ -2,12 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PaymentsController } from '../payments.controller';
 import { paymentsService } from '../payments.service';
 import { ValidationError } from '../../../lib/errors';
+import { transactionInspectorService } from '../transaction-inspector.service';
 
 vi.mock('../payments.service', () => ({
   paymentsService: {
     getPaymentsSummary: vi.fn(),
     getPayments: vi.fn(),
   }
+}));
+
+vi.mock('../transaction-inspector.service', () => ({
+  transactionInspectorService: { getTransactionDetail: vi.fn() },
 }));
 
 describe('PaymentsController', () => {
@@ -18,7 +23,7 @@ describe('PaymentsController', () => {
   beforeEach(() => {
     paymentsController = new PaymentsController();
     vi.clearAllMocks();
-    
+
     mockReply = {
       status: vi.fn().mockReturnThis(),
       send: vi.fn(),
@@ -101,6 +106,26 @@ describe('PaymentsController', () => {
       expect(error).toBeInstanceOf(ValidationError);
       expect(error.statusCode).toBe(400);
       expect(paymentsService.getPayments).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getTransactionDetail', () => {
+    it('requires an active workspace header', async () => {
+      mockRequest = { params: { txHash: 'a'.repeat(64) }, query: {}, headers: {}, user: { id: 'user-1' } };
+      await expect(paymentsController.getTransactionDetail(mockRequest, mockReply)).rejects.toMatchObject({ code: 'WORKSPACE_REQUIRED' });
+      expect(transactionInspectorService.getTransactionDetail).not.toHaveBeenCalled();
+    });
+
+    it('passes authenticated user, normalized hash, and active workspace to the inspector', async () => {
+      const transaction = { txHash: 'a'.repeat(64), workspaceId: 'workspace-1', operations: [] };
+      mockRequest = {
+        params: { txHash: `0x${'A'.repeat(64)}` }, query: {},
+        headers: { 'x-workspace-id': 'workspace-1' }, user: { id: 'user-1' },
+      };
+      vi.mocked(transactionInspectorService.getTransactionDetail).mockResolvedValue(transaction as any);
+      await paymentsController.getTransactionDetail(mockRequest, mockReply);
+      expect(transactionInspectorService.getTransactionDetail).toHaveBeenCalledWith('user-1', 'a'.repeat(64), 'workspace-1');
+      expect(mockReply.send).toHaveBeenCalledWith({ success: true, transaction });
     });
   });
 

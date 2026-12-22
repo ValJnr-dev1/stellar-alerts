@@ -98,7 +98,6 @@ recorded in [`docs/adr/`](docs/adr/README.md):
 - [ADR 0001 — Horizon paging-token cursors with bounded backfill](docs/adr/0001-horizon-cursor-ingestion.md)
 - [ADR 0002 — BullMQ on Redis for the payment-alert queue and DLQ](docs/adr/0002-bullmq-payment-alert-queue.md)
 - [ADR 0003 — Content-addressed delivery keys and idempotency](docs/adr/0003-notification-delivery-idempotency.md)
-- [Multi-Workspace & Role-Based Experience Architecture](docs/WORKSPACE_RBAC_ARCHITECTURE.md)
 
 ---
 
@@ -109,12 +108,7 @@ recorded in [`docs/adr/`](docs/adr/README.md):
 | `/health` | GET | No | Server health check |
 | `/auth/request-link` | POST | No | Request a passwordless magic login link |
 | `/auth/verify` | GET | No | Verify magic link token & issue session JWT |
-| `/auth/me` | GET | Yes | Fetch authenticated user profile, wallets, and active workspaces with roles & granted experiences |
-| `/users/me/profile` | PATCH | Yes | Update display name, default workspace, and onboarding completion state |
-| `/workspaces` | GET / POST | Yes | List user's workspaces or create a new `personal`, `business`, or `project` workspace |
-| `/workspaces/:workspaceId` | PATCH | Yes (`workspace:manage`) | Update workspace settings |
-| `/workspaces/:workspaceId/members/:memberId/experiences` | POST | Yes (`experiences:grant`, Owner only) | Grant an additional experience (`freelancer`, `merchant`, `developer`, `soroban`) to a member |
-| `/notifications/telegram/sync-code` | POST | Yes | Generate a 1-click Telegram connect sync code & deep link |
+| `/auth/me` | GET | Yes | Fetch authenticated user profile with wallets |
 | `/wallets` | POST | Yes | Register a new Stellar public key (StrKey checksum guarded) |
 | `/wallets` | GET | Yes | List registered wallets for current user |
 | `/wallets/:id` | DELETE | Yes | Remove a wallet by ID |

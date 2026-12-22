@@ -1,6 +1,5 @@
 import { prisma } from '../lib/prisma';
 import { FilterRuleGroup } from '../lib/rules-engine';
-import type { AlertRuleDecisionTrace } from '../lib/alert-rule-evaluator';
 
 export interface CreateAlertRuleDto {
   userId: string;
@@ -29,58 +28,6 @@ export interface UpdateAlertRuleDto {
 }
 
 export class AlertRuleRepository {
-  async recordDecisionTrace(
-    trace: AlertRuleDecisionTrace,
-    scope: { userId: string; workspaceId?: string },
-  ) {
-    await (prisma as any).alertRuleDecisionTrace.create({
-      data: {
-        userId: scope.userId,
-        workspaceId: scope.workspaceId ?? null,
-        ruleId: trace.ruleId,
-        paymentId: trace.paymentId,
-        txHash: trace.txHash,
-        ruleVersion: trace.ruleVersion,
-        matched: trace.matched,
-        reasonCodes: trace.reasonCodes,
-        evaluatedAt: new Date(trace.evaluatedAt),
-      },
-    });
-  }
-
-  async findDecisionTraces(
-    ruleId: string,
-    scope: { userId: string; workspaceId: string },
-    options: { cursor?: string; limit?: number } = {},
-  ) {
-    const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
-    const rows = await (prisma as any).alertRuleDecisionTrace.findMany({
-      where: {
-        userId: scope.userId,
-        workspaceId: scope.workspaceId,
-        ruleId,
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-    });
-    const hasNextPage = rows.length > limit;
-    const items = hasNextPage ? rows.slice(0, limit) : rows;
-    return {
-      items,
-      nextCursor: hasNextPage ? items[items.length - 1]?.id : undefined,
-      hasNextPage,
-    };
-  }
-
-  async cleanupDecisionTraces(retentionDays: number = 30) {
-    const boundedDays = Math.min(Math.max(retentionDays, 1), 365);
-    const cutoff = new Date(Date.now() - boundedDays * 86_400_000);
-    return (prisma as any).alertRuleDecisionTrace.deleteMany({
-      where: { createdAt: { lt: cutoff } },
-    });
-  }
-
   /**
    * Create a new versioned AlertRule linked to a user and optional wallet.
    */

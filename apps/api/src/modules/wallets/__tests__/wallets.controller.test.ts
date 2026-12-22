@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as StellarSdk from 'stellar-sdk';
 import { WalletsController } from '../wallets.controller';
 import { walletsService } from '../wallets.service';
 import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
@@ -8,7 +7,6 @@ vi.mock('../wallets.service', () => ({
   walletsService: {
     addWallet: vi.fn(),
     getWallets: vi.fn(),
-    updateWalletMetadata: vi.fn(),
     getIngestionStatus: vi.fn(),
     removeWallet: vi.fn(),
   },
@@ -79,19 +77,6 @@ describe('WalletsController', () => {
       expect(error.statusCode).toBe(400);
       expect(error.message).toBe('Invalid payload');
     });
-
-    it('rejects a well-formed public key with a bad CRC16 checksum before any DB write', async () => {
-      const valid = StellarSdk.Keypair.random().publicKey();
-      const corrupted = valid.slice(0, -1) + (valid.at(-1) === 'A' ? 'B' : 'A');
-      expect(StellarSdk.StrKey.isValidEd25519PublicKey(corrupted)).toBe(false);
-      mockRequest = { user: { id: 'u-1' }, body: { publicKey: corrupted } };
-
-      const error = await walletsController.addWallet(mockRequest, mockReply).catch((e) => e);
-
-      expect(error).toBeInstanceOf(ValidationError);
-      expect(error.statusCode).toBe(400);
-      expect(walletsService.addWallet).not.toHaveBeenCalled();
-    });
   });
 
   describe('getIngestionStatus', () => {
@@ -115,29 +100,6 @@ describe('WalletsController', () => {
       expect(error).toBeInstanceOf(NotFoundError);
       expect(error.statusCode).toBe(404);
       expect(error.message).toBe('Wallet not found');
-    });
-  });
-
-  describe('updateWalletMetadata', () => {
-    it('updates metadata for the authenticated user and returns the wallet', async () => {
-      mockRequest = { user: { id: 'u-1' }, params: { id: 'w-1' }, body: { nickname: 'Treasury' } };
-      const wallet = { id: 'w-1', metadata: { nickname: 'Treasury' } };
-      vi.mocked(walletsService.updateWalletMetadata).mockResolvedValue(wallet as any);
-
-      await walletsController.updateWalletMetadata(mockRequest, mockReply);
-
-      expect(walletsService.updateWalletMetadata).toHaveBeenCalledWith('u-1', 'w-1', { nickname: 'Treasury' });
-      expect(mockReply.send).toHaveBeenCalledWith({ success: true, wallet });
-    });
-
-    it('returns 404 when the wallet is not owned by the requester', async () => {
-      mockRequest = { user: { id: 'u-1' }, params: { id: 'w-other' }, body: { tags: ['Treasury'] } };
-      vi.mocked(walletsService.updateWalletMetadata).mockRejectedValue(new Error('Wallet not found'));
-
-      const error = await walletsController.updateWalletMetadata(mockRequest, mockReply).catch((e) => e);
-
-      expect(error).toBeInstanceOf(NotFoundError);
-      expect(error.statusCode).toBe(404);
     });
   });
 

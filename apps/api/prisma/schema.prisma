@@ -8,78 +8,44 @@ datasource db {
 }
 
 model User {
-  id                     String                  @id @default(cuid())
-  email                  String                  @unique
-  displayName            String?
-  platformRole           String                  @default("user") // 'user' | 'secops' | 'platform_admin'
-  defaultWorkspaceId     String?
-  onboardingCompletedAt  DateTime?
-  mfaSecret              String?                 // TOTP secret for MFA
-  mfaEnabled             Boolean                 @default(false)
-  createdAt              DateTime                @default(now())
-  wallets                Wallet[]
-  exportJobs             ExportJob[]
-  webhooks               Webhook[]
-  notifyPrefs            NotificationPreference?
-  sorobanSubscriptions   SorobanContractSubscription[]
-  multisigSignerWatches  MultisigSignerWatcher[]
-  anchorWatches          AnchorTransactionWatch[]
-  dexSwapWatches         DexSwapWatch[]
-  alertRules             AlertRule[]
+  id           String                  @id @default(cuid())
+  email        String                  @unique
+  platformRole PlatformRole            @default(user)
+  mfaSecret    String?                 // TOTP secret for MFA
+  mfaEnabled   Boolean                 @default(false)
+  createdAt    DateTime                @default(now())
+  wallets      Wallet[]
+  workspaces   Workspace[]
+  exportJobs  ExportJob[]
+  webhooks    Webhook[]
+  notifyPrefs NotificationPreference?
+  sorobanSubscriptions SorobanContractSubscription[]
+  multisigSignerWatches MultisigSignerWatcher[]
+  anchorWatches         AnchorTransactionWatch[]
+  dexSwapWatches        DexSwapWatch[]
+  alertRules            AlertRule[]
   deliveryAttempts       NotificationDeliveryAttempt[]
   deadLetters            DeadLetter[]
   webhookSandboxReplays  WebhookSandboxReplay[]
-  mfaRecoveryCodes       MfaRecoveryCode[]
+  mfaRecoveryCodes   MfaRecoveryCode[]
   notificationDeliveries NotificationDelivery[]
   refreshSessions        RefreshSession[]
   telegramSyncCodes      TelegramSyncCode[]
   simulations            TransactionSimulation[]
-  workspaceMemberships   WorkspaceMember[]
-  gdprExportJobs         GdprExportJob[]
-  treasurySweepConfigs   TreasurySweepConfig[]
-  posStores              PosStore[]
-  retainerSchedules      RetainerSchedule[]
-  workspaceContainments  WorkspaceContainment[]
 }
 
 model Wallet {
-  id          String           @id @default(cuid())
-  userId      String
-  user        User             @relation(fields: [userId], references: [id])
-  workspaceId String?
-  workspace   Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  publicKey   String           @unique
-  label       String?
-  tags        String[]         @default([])
-  metadata    Json             @default("{}")
-  deletedAt   DateTime?
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  publicKey  String           @unique
+  label      String?
   createdAt   DateTime         @default(now())
-  payments    Payment[]
-  cursor      IngestionCursor?
-  alertRules  AlertRule[]
-  balanceSnapshots BalanceSnapshot[]
+  payments   Payment[]
+  cursor     IngestionCursor?
+  alertRules AlertRule[]
 
   @@index([userId, createdAt])
-  @@index([workspaceId, createdAt])
-  @@index([deletedAt])
-}
-
-/// Ledger-referenced balance observation for one wallet, network and asset (#1209).
-/// `asset` is "native" or "CODE:ISSUER". `status` is observed, unavailable or unsupported.
-model BalanceSnapshot {
-  id             String   @id @default(cuid())
-  walletId       String
-  wallet         Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  network        String
-  asset          String
-  status         String
-  amount         String?
-  ledgerSequence Int
-  observedAt     DateTime
-  createdAt      DateTime @default(now())
-
-  @@unique([walletId, network, asset, ledgerSequence])
-  @@index([walletId, observedAt])
 }
 
 model IngestionCursor {
@@ -103,11 +69,7 @@ model Payment {
   id          String   @id @default(cuid())
   walletId    String
   wallet      Wallet   @relation(fields: [walletId], references: [id])
-  // NOTE: Monthly range partitioning on receivedAt is applied at the SQL
-  // layer (see docs/DATABASE_PARTITIONING.md). Prisma does not model
-  // declarative partitioning, so txHash uniqueness is enforced per-partition
-  // by the partition migration (unique index includes receivedAt).
-  txHash      String
+  txHash      String   @unique
   fromAddress String
   amount      Decimal
   asset       String
@@ -120,73 +82,17 @@ model Payment {
   deliveries        NotificationDelivery[]
   checksum          PaymentChecksum?
 
-  @@index([walletId])
-  @@index([asset])
-  @@index([walletId, receivedAt])
-  @@index([createdAt])
-  @@index([receivedAt])
   @@index([txHash])
-}
-
-// Cold storage for payments older than 90 days, partitioned for archival
-model PaymentArchive {
-  id          String   @id @default(cuid())
-  walletId    String
-  txHash      String   @unique
-  fromAddress String
-  amount      Decimal
-  asset       String
-  assetIssuer String?
-  memo        String?
-  receivedAt  DateTime
-  createdAt   DateTime @default(now())
-  archivedAt  DateTime @default(now())
-
+  @@index([receivedAt])
   @@index([walletId])
   @@index([asset])
   @@index([walletId, receivedAt])
-  @@index([createdAt])
-  @@index([archivedAt])
-}
-
-// One verified Parquet object in the cold-tier ledger archive. A row exists
-// only after the object was uploaded and its SHA-256 was verified in storage,
-// so it doubles as the audit trail for pruned hot-database rows.
-model ArchiveManifest {
-  id          String   @id @default(cuid())
-  dataset     String
-  year        Int
-  month       Int
-  objectKey   String   @unique
-  provider    String
-  location    String
-  sha256      String
-  sizeBytes   Int
-  rowCount    Int
-  minRecordAt DateTime
-  maxRecordAt DateTime
-  verifiedAt  DateTime @default(now())
-  createdAt   DateTime @default(now())
-
-  @@index([dataset, year, month])
-}
-
-// High-water mark of the cold-tier export for one source table
-// (scope = "<dataset>:<tier>"). Rows are immutable and the cursor runs on
-// (createdAt, id), so a row is exported exactly once even when it cannot be
-// pruned from the hot table afterwards.
-model ArchiveCursor {
-  scope         String   @id
-  lastCreatedAt DateTime
-  lastId        String
-  updatedAt     DateTime @updatedAt
 }
 
 model OutboxEvent {
   id          String    @id @default(cuid())
   eventType   String
   aggregateId String
-  idempotencyKey String? @unique
   payload     Json
   status      String    @default("pending")
   attempts    Int       @default(0)
@@ -223,14 +129,6 @@ model NotificationPreference {
   enabledChannels   String[] @default([])
   language          String  @default("EN")
   filterRules       Json?   // Stores filter rule group as JSON
-  // Merchant-customized payment receipt branding (#572), see
-  // utils/email-template.ts for the normalized shape.
-  emailTemplate     Json?
-  // One-click RFC 8058 "snooze" via a signed email action link (#1129).
-  // While set and in the future, the email dispatcher skips sending to
-  // this user without touching `emailEnabled`, so the mute is temporary
-  // and self-expiring rather than a silent permanent opt-out.
-  emailSnoozedUntil DateTime?
 }
 
 model DeliveryLog {
@@ -240,7 +138,6 @@ model DeliveryLog {
   status    String
   error     String?
   attempt   Int      @default(1)
-  durationMs Float?
   createdAt DateTime @default(now())
 
   @@unique([paymentId, channel])
@@ -325,28 +222,6 @@ model AlertRuleDispatchLog {
   createdAt      DateTime @default(now())
 }
 
-// Bounded, redacted decision trace for each persisted AlertRule evaluation.
-// It stores identifiers and stable reason codes only; webhook secrets and payment
-// payload fields are intentionally excluded.
-model AlertRuleDecisionTrace {
-  id          String   @id @default(cuid())
-  userId      String
-  workspaceId String?
-  ruleId      String
-  paymentId   String
-  txHash      String
-  ruleVersion Int
-  matched     Boolean
-  reasonCodes Json
-  evaluatedAt DateTime
-  createdAt   DateTime @default(now())
-
-  @@index([ruleId, createdAt])
-  @@index([workspaceId, createdAt])
-  @@index([userId, createdAt])
-  @@index([paymentId, createdAt])
-}
-
 // One-time expiring sync codes for Telegram account linking (#260).
 // Provides replay protection and confirmation tracking without exposing bot tokens.
 model TelegramSyncCode {
@@ -389,47 +264,22 @@ model Webhook {
   secretIv          String
   secretAuthTag     String
   keyVersion        Int                      @default(1)
-  // Previous signing secret retained for the dual-verification grace period
-  // after a rotation (#721). Null when no rotation is currently in progress.
-  previousSecretCiphertext String?
-  previousSecretIv         String?
-  previousSecretAuthTag    String?
-  previousKeyVersion       Int?
-  // When the previous secret stops being accepted. Set to now() + grace
-  // period at rotation time; cleared once expired or on the next rotation.
-  previousSecretExpiresAt  DateTime?
   payloadTemplate   String?
-  // mTLS client certificate configuration for enterprise webhook subscribers
-  mtlscClientCertCiphertext String?   // AES-256-GCM encrypted client certificate PEM
-  mtlscClientKeyCiphertext   String?   // AES-256-GCM encrypted client private key PEM
-  mtlscCaBundleCiphertext    String?   // Optional CA bundle PEM for custom trust store
-  mtlscKeyVersion            Int        @default(1) // Version rotation support
   isActive          Boolean                  @default(true)
   createdAt         DateTime                 @default(now())
   logs              WebhookLog[]
   circuitBreaker    WebhookCircuitBreaker?
-
-  @@index([previousSecretExpiresAt])
 }
 
 model WebhookLog {
-  id             String   @id @default(cuid())
-  webhookId      String
-  webhook        Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
-  requestUrl     String?
-  requestPayload String?
-  statusCode     Int?
-  responseBody   String?
-  durationMs     Float?
-  error          String?
-  // Event contract the delivered payload was validated against (#1211). Retries and replays reuse
-  // this version. Null on rows written before schema versioning.
-  eventType      String?
-  schemaVersion  Int?
-  sentAt         DateTime @default(now())
-  createdAt      DateTime @default(now())
-
-  @@index([webhookId, sentAt])
+  id           String   @id @default(cuid())
+  webhookId    String
+  webhook      Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  statusCode   Int?
+  responseBody String?
+  error        String?
+  sentAt       DateTime @default(now())
+  createdAt    DateTime @default(now())
 }
 
 model WebhookCircuitBreaker {
@@ -666,50 +516,12 @@ model AnchorTransactionWatch {
   // "sep24" | "sep31"
   protocol          String
   lastKnownStatus   String?
-  // Protocol-independent lifecycle bucket derived from lastKnownStatus
-  // (AWAITING_USER, AWAITING_ANCHOR, ACTION_REQUIRED, COMPLETED, ...).
-  unifiedState      String?
-  statusChangedAt   DateTime?
-  // "deposit" | "withdrawal" | "payment" (SEP-31)
-  kind              String?
-  // The anchor's Stellar account for this transfer (SEP-24 withdraw account,
-  // SEP-31 receiving account). Together with `memo` it identifies the
-  // on-chain payment that belongs to this transfer.
-  anchorAccount     String?
-  memo              String?
-  // "text" | "id" | "hash"
-  memoType          String?
-  // Ledger transaction hash once the on-chain leg has been matched/reported.
-  stellarTxHash     String?
-  events            AnchorTransactionEvent[]
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
   @@unique([anchorEndpoint, anchorTxId])
   @@index([userId])
   @@index([lastKnownStatus])
-  @@index([anchorAccount, memo])
-}
-
-// Append-only history of an anchor transfer: every status transition the
-// watcher observed plus the on-chain transaction it was matched to.
-model AnchorTransactionEvent {
-  id            String                 @id @default(cuid())
-  watchId       String
-  watch         AnchorTransactionWatch @relation(fields: [watchId], references: [id], onDelete: Cascade)
-  // "STATUS_CHANGED" | "STELLAR_TX_MATCHED"
-  type          String
-  fromStatus    String?
-  toStatus      String?
-  unifiedState  String?
-  stellarTxHash String?
-  // True when the anchor reported a status that moves backwards on the
-  // happy path (e.g. completed -> pending_anchor).
-  anomaly       Boolean                @default(false)
-  detail        String?
-  createdAt     DateTime               @default(now())
-
-  @@index([watchId, createdAt])
 }
 
 // A user's alert threshold on a Soroban DEX (Phoenix / Soroswap style)
@@ -805,186 +617,6 @@ model DexSwapEvent {
   @@index([ledgerSeq])
 }
 
-// ── #1156 Treasury Auto-Sweep ─────────────────────────────────────────────
-
-model TreasurySweepConfig {
-  id                 String                  @id @default(cuid())
-  userId             String
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  hotWalletKey       String
-  coldWalletKey      String
-  asset              String                  @default("XLM")
-  assetIssuer        String?
-  maxExposure        Decimal                 // upper balance ceiling — alert + propose sweep above this
-  minFloat           Decimal                 @default(10) // operational reserve floor
-  subentryCount      Int                     @default(0)
-  feeBufferXlm       Decimal                 @default(0.00001)
-  isActive           Boolean                 @default(true)
-  networkPassphrase  String                  @default("Test SDF Network ; September 2015")
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  proposals          TreasurySweepProposal[]
-
-  @@index([userId])
-  @@index([hotWalletKey])
-}
-
-model TreasurySweepProposal {
-  id             String              @id @default(cuid())
-  configId       String
-  config         TreasurySweepConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-  hotBalance     Decimal
-  sweepAmount    Decimal
-  reservedAmount Decimal
-  unsignedXdr    String
-  status         String              @default("pending") // pending | signed | submitted | expired
-  createdAt      DateTime            @default(now())
-  expiresAt      DateTime
-
-  @@index([configId])
-  @@index([status])
-}
-
-// ── #1154 POS Terminal ────────────────────────────────────────────────────
-
-model PosStore {
-  id        String        @id @default(cuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  address   String?
-  createdAt DateTime      @default(now())
-  terminals PosTerminal[]
-
-  @@index([userId])
-}
-
-model PosTerminal {
-  id          String     @id @default(cuid())
-  storeId     String
-  store       PosStore   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  label       String
-  /// Stellar muxed account uint64 ID for payment routing
-  muxedId     BigInt?
-  /// Deterministic memo prefix, e.g. "REG-01-"
-  memoPrefix  String?
-  /// Read-only token scoped to this terminal for cashier dashboard
-  readToken   String     @unique
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  shifts      PosShift[]
-
-  @@index([storeId])
-  @@index([muxedId])
-}
-
-model PosShift {
-  id           String            @id @default(cuid())
-  terminalId   String
-  terminal     PosTerminal       @relation(fields: [terminalId], references: [id], onDelete: Cascade)
-  cashierLabel String?
-  openedAt     DateTime          @default(now())
-  closedAt     DateTime?
-  status       String            @default("open") // open | closed
-  zReportJson  Json?
-  payments     PosShiftPayment[]
-
-  @@index([terminalId])
-  @@index([status])
-}
-
-model PosShiftPayment {
-  id          String   @id @default(cuid())
-  shiftId     String
-  shift       PosShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  txHash      String   @unique
-  amount      Decimal
-  asset       String
-  fromAddress String
-  memo        String?
-  receivedAt  DateTime
-  isRefund    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-
-  @@index([shiftId])
-}
-
-// ── #1150 Retainer Schedule ───────────────────────────────────────────────
-
-model RetainerSchedule {
-  id              String          @id @default(cuid())
-  userId          String
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientAddress   String
-  clientLabel     String?
-  asset           String          @default("XLM")
-  assetIssuer     String?
-  expectedAmount  Decimal
-  amountTolerance Decimal         @default(0)
-  cadence         String          // weekly | biweekly | monthly | custom
-  customCron      String?
-  gracePeriodDays Int             @default(3)
-  memoMatch       String?
-  isActive        Boolean         @default(true)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  cycles          RetainerCycle[]
-
-  @@index([userId])
-  @@index([clientAddress])
-}
-
-model RetainerCycle {
-  id             String           @id @default(cuid())
-  scheduleId     String
-  schedule       RetainerSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  dueAt          DateTime
-  gracePeriodEnd DateTime
-  status         String           @default("pending") // pending | paid | overdue | partial
-  paidAt         DateTime?
-  paidAmount     Decimal?
-  txHash         String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-
-  @@index([scheduleId])
-  @@index([status])
-  @@index([dueAt])
-}
-
-// ── #1158 SecOps Containment ──────────────────────────────────────────────
-
-model WorkspaceContainment {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  incidentId    String
-  justification String
-  actions       String[] // SUSPEND_WEBHOOK_EGRESS | PAUSE_WATCHERS | REVOKE_ALL_SESSIONS | FULL_QUARANTINE
-  activatedBy   String
-  activatedAt   DateTime @default(now())
-  liftedAt      DateTime?
-  liftedBy      String?
-  isActive      Boolean  @default(true)
-
-  @@index([userId])
-  @@index([incidentId])
-  @@index([isActive])
-}
-
-model PlatformAuditLog {
-  id        String   @id @default(cuid())
-  eventType String
-  actorId   String
-  targetId  String?
-  payload   Json
-  createdAt DateTime @default(now())
-
-  @@index([eventType])
-  @@index([actorId])
-  @@index([targetId])
-}
-
 // Audit record of security events and contract event replay attempts
 model SecurityAuditLog {
   id          String   @id @default(cuid())
@@ -1040,8 +672,6 @@ model NotificationDelivery {
   @@index([channel])
   @@index([userId])
   @@index([createdAt])
-  @@index([createdAt, id])
-  @@index([channel, status, createdAt])
 }
 
 model NotificationDeliveryAttempt {
@@ -1079,23 +709,6 @@ model NotificationDeliveryAttempt {
 // through an authenticated API/UI, retry a failed delivery (idempotently), or
 // suppress a payload — every action leaving an audit trail in
 // `DeadLetterAudit`. `status`: pending | retried | suppressed.
-
-// ── Distributed Event Deduplication Pipeline (#920) ────────────────────────
-//
-// Persistent deduplication log backing Redis Bloom Filter for exactly-once
-// alert evaluation across replicas. Two-tier system: fast Bloom filter for
-// sub-millisecond checks, atomic locks + this table for distributed consensus.
-// Records automatically expire after 24 hours via scheduled cleanup.
-model DeduplicationLog {
-  txHash          String
-  operationIndex  Int
-  eventHash       String
-  detectedAt      DateTime @default(now())
-  createdAt       DateTime @default(now())
-
-  @@id([txHash, operationIndex])
-  @@index([detectedAt])
-}
 model DeadLetter {
   id           String   @id @default(cuid())
   deliveryKey  String?
@@ -1238,387 +851,108 @@ model RefreshTokenHistory {
   @@index([userId])
 }
 
-// ── Workspaces Foundation (#1146, #1148) ─────────────────────────────────────
-
-enum WorkspaceRole {
-  OWNER
-  ADMIN
-  FINANCE
-  MEMBER
-  VIEWER
+enum PlatformRole {
+  user
+  secops
+  platform_admin
 }
 
-enum DataResidencyRegion {
-  EU_CENTRAL
-  EU_WEST
-  US_EAST
-  US_WEST
-  AP_SOUTH
-  GLOBAL
+enum IncidentStatus {
+  open
+  investigating
+  mitigated
+  resolved
+}
+
+enum IncidentSeverity {
+  low
+  medium
+  high
+  critical
+}
+
+model Incident {
+  id           String                  @id @default(cuid())
+  title        String
+  description  String
+  status       IncidentStatus          @default(open)
+  severity     IncidentSeverity        @default(medium)
+  slaMinutes   Int                     @default(60)
+  assigneeId   String?
+  createdById  String
+  resolvedAt   DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  timeline     IncidentTimelineEntry[]
+
+  @@index([status, severity])
+  @@index([assigneeId])
+}
+
+model IncidentTimelineEntry {
+  id         String          @id @default(cuid())
+  incidentId String
+  incident   Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  authorId   String
+  action     String
+  note       String
+  fromStatus IncidentStatus?
+  toStatus   IncidentStatus?
+  createdAt  DateTime        @default(now())
+
+  @@index([incidentId, createdAt])
+}
+
+model PlatformAuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  actorRole String
+  action    String
+  targetId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([action])
 }
 
 model Workspace {
-  id                  String                   @id @default(cuid())
-  name                String
-  slug                String                   @unique
-  dataResidencyRegion DataResidencyRegion      @default(GLOBAL)
-  residencyPinnedAt   DateTime?
-  enforceSsoOnly      Boolean                  @default(false)
-  createdAt           DateTime                 @default(now())
-  updatedAt           DateTime                 @updatedAt
+  id            String                        @id @default(cuid())
+  name          String
+  slug          String                        @unique
+  ownerId       String
+  owner         User                          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  subscriptions WorkspaceWalletSubscription[]
+  createdAt     DateTime                      @default(now())
+  updatedAt     DateTime                      @updatedAt
 
-  members             WorkspaceMember[]
-  encryptionKeys      WorkspaceEncryptionKey[]
-  retentionPolicy     WorkspaceRetentionPolicy?
-  gdprExportJobs      GdprExportJob[]
-  encryptedPiiRecords EncryptedPiiRecord[]
-  governanceAuditLogs GovernanceAuditLog[]
-  ssoConfig           WorkspaceSsoConfig?
-  oidcAuthStates      OidcAuthState[]
-  merchantCheckouts   MerchantCheckout[]
-  corridorSettlements CorridorSettlement[]
-  corridorAlertRules  CorridorSpreadAlertRule[]
-  corridorAlerts      CorridorSpreadAlert[]
-  wallets             Wallet[]
-
-  @@index([slug])
-  @@index([dataResidencyRegion])
+  @@index([ownerId])
 }
 
-model WorkspaceMember {
-  id            String        @id @default(cuid())
-  workspaceId   String
-  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role          WorkspaceRole @default(MEMBER)
-  provisionedBy String        @default("manual") // manual | sso_jit
-  idpGroups     String[]      @default([])
-  externalSub   String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-
-  @@unique([workspaceId, userId])
-  @@index([userId])
-  @@index([workspaceId, role])
+model MonitoredAddress {
+  id            String                        @id @default(cuid())
+  publicKey     String                        @unique
+  lastCursor    String?
+  lastSyncedAt  DateTime?
+  subscriptions WorkspaceWalletSubscription[]
+  createdAt     DateTime                      @default(now())
+  updatedAt     DateTime                      @updatedAt
 }
 
-// ── Data Residency, Retention & Cryptographic Erasure (#1148) ────────────────
-
-model WorkspaceEncryptionKey {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  keyVersion      Int       @default(1)
-  // Envelope-encrypted Data Encryption Key (DEK) wrapped by the master key (CryptoVault).
-  // When shredded for GDPR Article 17 erasure, wrappedDek is wiped and shreddedAt is set.
-  wrappedDek      String?
-  dekFingerprint  String
-  status          String    @default("active") // active | rotated | shredded
-  shreddedAt      DateTime?
-  shreddedBy      String?
-  shredReason     String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  encryptedRecords EncryptedPiiRecord[]
-
-  @@unique([workspaceId, keyVersion])
-  @@index([workspaceId, status])
-}
-
-model WorkspaceRetentionPolicy {
-  id                   String    @id @default(cuid())
-  workspaceId          String    @unique
-  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  webhookLogsTtlDays   Int       @default(90)
-  alertHistoryTtlDays  Int       @default(90)
-  exportArtifactsTtlDays Int     @default(30)
-  invoiceMemosTtlDays  Int       @default(365)
-  autoEnforce          Boolean   @default(true)
-  lastEnforcedAt       DateTime?
-  updatedByUserId      String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-}
-
-model EncryptedPiiRecord {
-  id           String                 @id @default(cuid())
-  workspaceId  String
-  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  keyId        String
-  key          WorkspaceEncryptionKey @relation(fields: [keyId], references: [id], onDelete: Restrict)
-  subjectType  String                 // user | invoice_memo | webhook_payload | client_metadata
-  subjectId    String
-  fieldName    String                 // email | memo | client_metadata | payload
-  ciphertext   String
-  iv           String
-  authTag      String
-  // Immutable blind/structural commitment so audit hash chains remain verifiable even after key shredding.
-  contentHash  String
-  isErased     Boolean                @default(false)
-  erasedAt     DateTime?
-  createdAt    DateTime               @default(now())
-
-  @@index([workspaceId, subjectType, subjectId])
-  @@index([keyId])
-}
-
-model GdprExportJob {
-  id             String    @id @default(cuid())
-  workspaceId    String
-  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  requestedById  String
-  requestedBy    User      @relation(fields: [requestedById], references: [id], onDelete: Cascade)
-  scope          String    // user | workspace
-  targetUserId   String?
-  status         String    @default("queued") // queued | processing | completed | failed | expired
-  archivePayload Json?
-  manifest       Json?
-  checksumSha256 String?
-  signatureHmac  String?
-  expiresAt      DateTime?
-  completedAt    DateTime?
-  error          String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  @@index([workspaceId, createdAt])
-  @@index([status, expiresAt])
-}
-
-model GovernanceAuditLog {
-  id           String    @id @default(cuid())
-  workspaceId  String
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  sequence     Int       @default(autoincrement())
-  actorUserId  String?
-  action       String    // retention_updated | region_pinned | key_created | key_shredded | gdpr_export_created | retention_enforced | sso_config_updated | sso_jit_provisioned
-  subjectType  String?
-  subjectId    String?
-  metadataHash String
-  metadata     Json?
-  previousHash String
-  entryHash    String
-  createdAt    DateTime  @default(now())
-
-  @@index([workspaceId, sequence])
-  @@index([workspaceId, createdAt])
-}
-
-// ── Workspace SSO / OIDC Identity Provider (#1146) ───────────────────────────
-
-model WorkspaceSsoConfig {
-  id                  String    @id @default(cuid())
-  workspaceId         String    @unique
-  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  providerType        String    @default("oidc") // okta | entra_id | google_workspace | oidc
-  issuerUrl           String
-  clientId            String
-  encryptedClientSecret String?
-  authorizationEndpoint String?
-  tokenEndpoint       String?
-  jwksUri             String?
-  verifiedDomains     String[]  @default([])
-  // JSON map of IdP group name -> WorkspaceRole (e.g. {"sec-admins": "ADMIN", "finance": "FINANCE"})
-  groupRoleMapping    Json      @default("{}")
-  defaultRole         WorkspaceRole @default(MEMBER)
-  groupsClaimName     String    @default("groups")
-  isEnabled           Boolean   @default(true)
-  enforceSsoOnly      Boolean   @default(false)
-  cachedJwks          Json?
-  jwksCachedAt        DateTime?
-  discoveryCachedAt   DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
-
-  @@index([issuerUrl])
-}
-
-model OidcAuthState {
-  id            String    @id @default(cuid())
-  workspaceId   String
-  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  state         String    @unique
-  nonce         String
-  codeVerifier  String
-  redirectUri   String
-  expectedEmail String?
-  consumed      Boolean   @default(false)
-  consumedAt    DateTime?
-  expiresAt     DateTime
-  createdAt     DateTime  @default(now())
-
-  @@index([workspaceId])
-  @@index([expiresAt])
-}
-
-// ── Merchant Refunds & Partial-Return Correlation (#1155) ────────────────────
-
-enum MerchantCheckoutStatus {
-  PENDING
-  SETTLED
-  PARTIALLY_REFUNDED
-  REFUNDED
-  EXPIRED
-}
-
-model MerchantCheckout {
-  id                   String                 @id @default(cuid())
-  workspaceId          String?
-  workspace            Workspace?             @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  merchantUserId       String
-  externalOrderId      String?
-  customerWallet       String
-  merchantWallet       String
-  asset                String
-  assetIssuer          String?
-  originalAmount       Decimal
-  settledAmount        Decimal                @default(0)
-  refundedAmount       Decimal                @default(0)
-  netSettledAmount     Decimal                @default(0)
-  settlementTxHash     String?                @unique
-  referenceMemo        String?
-  status               MerchantCheckoutStatus @default(PENDING)
-  settledAt            DateTime?
-  metadata             Json?
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
-
-  refunds              MerchantRefund[]
-  alerts               MerchantRefundAlert[]
-
-  @@index([merchantUserId, status])
-  @@index([workspaceId, status])
-  @@index([customerWallet])
-  @@index([referenceMemo])
-}
-
-model MerchantRefund {
+model WorkspaceWalletSubscription {
   id                 String           @id @default(cuid())
-  checkoutId         String
-  checkout           MerchantCheckout @relation(fields: [checkoutId], references: [id], onDelete: Cascade)
-  txHash             String           @unique
-  destinationWallet  String
-  amount             Decimal
-  asset              String
-  assetIssuer        String?
-  refundMemo         String?
-  correlationMethod  String           // memo_tag | counterparty_amount | manual
-  confidenceScore    Decimal          @default(1)
-  isPartial          Boolean          @default(false)
-  exceedsOriginal    Boolean          @default(false)
-  cumulativeRefunded Decimal
-  netAmountAfter     Decimal
-  refundedAt         DateTime
+  workspaceId        String
+  workspace          Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  monitoredAddressId String
+  monitoredAddress   MonitoredAddress @relation(fields: [monitoredAddressId], references: [id], onDelete: Cascade)
+  publicKey          String
+  label              String?
+  tags               String[]         @default([])
+  alertRuleIds       String[]         @default([])
   createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  @@index([checkoutId, refundedAt])
-  @@index([refundMemo])
-  @@index([destinationWallet])
-}
-
-model MerchantRefundAlert {
-  id                 String           @id @default(cuid())
-  checkoutId         String
-  checkout           MerchantCheckout @relation(fields: [checkoutId], references: [id], onDelete: Cascade)
-  merchantUserId     String
-  alertType          String           // DOUBLE_REFUND_OVERPAY | REFUND_THRESHOLD_EXCEEDED | UNMATCHED_REFUND
-  severity           String           @default("CRITICAL") // WARNING | CRITICAL
-  originalAmount     Decimal
-  cumulativeRefunded Decimal
-  overpaymentAmount  Decimal          @default(0)
-  triggerTxHash      String
-  message            String
-  acknowledged       Boolean          @default(false)
-  acknowledgedAt     DateTime?
-  createdAt          DateTime         @default(now())
-
-  @@index([merchantUserId, acknowledged])
-  @@index([checkoutId])
-}
-
-// ── Cross-Border Payout Corridor Fee & Spread Benchmark (#1157) ──────────────
-
-model FxMidMarketSnapshot {
-  id            String   @id @default(cuid())
-  baseCurrency  String
-  quoteCurrency String
-  midRate       Decimal
-  source        String   @default("reference_feed")
-  capturedAt    DateTime @default(now())
-
-  @@index([baseCurrency, quoteCurrency, capturedAt])
-}
-
-model CorridorSettlement {
-  id                    String    @id @default(cuid())
-  workspaceId           String?
-  workspace             Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  merchantUserId        String
-  txHash                String    @unique
-  settlementRail        String    // path_payment | sep38 | traditional_fx
-  anchorDomain          String    @default("direct-sdex")
-  sourceCurrency        String
-  destinationCurrency   String
-  sourceAmount          Decimal
-  destinationAmount     Decimal
-  networkFeeSource      Decimal   @default(0)
-  anchorFeeSource       Decimal   @default(0)
-  traditionalFeePct     Decimal?
-  hopCount              Int       @default(1)
-  pathAssets            Json?
-  effectiveRate         Decimal
-  midMarketRate         Decimal
-  spreadBps             Decimal
-  totalFeePct           Decimal
-  savingsVsTraditionalPct Decimal?
-  settledAt             DateTime
-  createdAt             DateTime  @default(now())
-
-  @@index([merchantUserId, settledAt])
-  @@index([workspaceId, settledAt])
-  @@index([sourceCurrency, destinationCurrency, anchorDomain, settledAt])
-}
-
-model CorridorSpreadAlertRule {
-  id                  String     @id @default(cuid())
-  workspaceId         String?
-  workspace           Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  merchantUserId      String
-  sourceCurrency      String
-  destinationCurrency String
-  anchorDomain        String?
-  maxSpreadBps        Decimal
-  isActive            Boolean    @default(true)
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
-
-  alerts              CorridorSpreadAlert[]
-
-  @@index([merchantUserId, isActive])
-  @@index([sourceCurrency, destinationCurrency])
-}
-
-model CorridorSpreadAlert {
-  id                  String                   @id @default(cuid())
-  ruleId              String
-  rule                CorridorSpreadAlertRule  @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  workspaceId         String?
-  workspace           Workspace?               @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  merchantUserId      String
-  txHash              String
-  sourceCurrency      String
-  destinationCurrency String
-  anchorDomain        String
-  observedSpreadBps   Decimal
-  thresholdSpreadBps  Decimal
-  severity            String                   @default("HIGH")
-  message             String
-  acknowledged        Boolean                  @default(false)
-  createdAt           DateTime                 @default(now())
-
-  @@index([merchantUserId, acknowledged])
-  @@index([ruleId])
+  @@unique([workspaceId, publicKey])
+  @@index([publicKey])
 }
 

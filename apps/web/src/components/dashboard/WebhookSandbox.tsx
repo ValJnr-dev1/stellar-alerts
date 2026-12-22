@@ -1,88 +1,31 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useSession } from 'next-auth/react';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001';
 
 type SignatureLanguage = 'node' | 'python' | 'curl';
-export type SandboxEventType = 'payment' | 'soroban' | 'multisig';
-export type MockStatus = 'live' | '200' | '429' | '500';
 
-export interface SandboxAttempt {
-  attempt: number;
-  status: number | null;
-  latencyMs: number;
-  headers: Record<string, string>;
+interface WebhookResult {
+  status: number;
+  responseTimeMs: number;
   body: string;
-  error: string | null;
-  retryable: boolean;
-  backoffMs: number | null;
-}
-
-export interface SandboxReplayResponse {
-  success: boolean;
-  mode: 'mock' | 'live';
-  eventType: SandboxEventType;
-  attempts: SandboxAttempt[];
-  totalLatencyMs: number;
+  headers: Array<[string, string]>;
 }
 
 const DEFAULT_WEBHOOK_URL = 'https://example.com/stellar-alerts/webhook';
 const WEBHOOK_SECRET_PLACEHOLDER = 'whsec_test_secret';
 
-const EVENT_OPTIONS: Array<{ value: SandboxEventType; label: string }> = [
-  { value: 'payment', label: 'Payment' },
-  { value: 'soroban', label: 'Soroban contract event' },
-  { value: 'multisig', label: 'Multisig signature required' },
-];
-
-const MOCK_OPTIONS: Array<{ value: MockStatus; label: string }> = [
-  { value: 'live', label: 'Live dispatch to target URL' },
-  { value: '200', label: 'Simulate 200 OK' },
-  { value: '429', label: 'Simulate 429 Too Many Requests' },
-  { value: '500', label: 'Simulate 500 Server Error' },
-];
-
-/** Mirrors the envelopes the API sandbox sends so the preview matches the wire payload. */
-export function buildSamplePayload(eventType: SandboxEventType, date: Date = new Date()) {
-  const timestamp = date.toISOString();
-  switch (eventType) {
-    case 'payment':
-      return {
-        event: 'payment.received',
-        timestamp,
-        data: {
-          txHash: 'sandbox-test-transaction',
-          walletPublicKey: 'GDASHBOARDSANDBOXTESTPUBLICKEY000000000000000000000000',
-          asset: 'XLM',
-          amount: '25.0000000',
-          memo: 'Webhook sandbox replay',
-        },
-      };
-    case 'soroban':
-      return {
-        event: 'soroban.contract_event',
-        timestamp,
-        data: {
-          txHash: 'sandbox-test-transaction',
-          contractId: 'CSANDBOXTESTCONTRACT0000000000000000000000000000000000000000',
-          topic: ['transfer'],
-          value: { amount: '1000000' },
-        },
-      };
-    case 'multisig':
-      return {
-        event: 'multisig.signature_required',
-        timestamp,
-        data: {
-          txHash: 'sandbox-test-transaction',
-          accountId: 'GSANDBOXMULTISIGACCOUNT000000000000000000000000000000000000',
-          threshold: 2,
-          signaturesCollected: 1,
-        },
-      };
-  }
+export function buildWebhookPingPayload(date: Date = new Date()) {
+  return {
+    type: 'stellar.payment.test',
+    createdAt: date.toISOString(),
+    data: {
+      txHash: 'sandbox-test-transaction',
+      walletPublicKey: 'GDASHBOARDSANDBOXTESTPUBLICKEY000000000000000000000000',
+      asset: 'XLM',
+      amount: '25.0000000',
+      memo: 'Dashboard webhook sandbox ping',
+    },
+  };
 }
 
 function escapeSingleQuotedShellValue(value: string): string {
@@ -139,72 +82,75 @@ export function buildSignatureSnippets(
   };
 }
 
-function describeAttemptOutcome(attempt: SandboxAttempt): string {
-  if (attempt.status === null) return attempt.error ?? 'No response';
-  return String(attempt.status);
-}
-
 export const WebhookSandbox: React.FC = () => {
-  const { data: session } = useSession();
   const [webhookUrl, setWebhookUrl] = useState(DEFAULT_WEBHOOK_URL);
-  const [eventType, setEventType] = useState<SandboxEventType>('payment');
-  const [mockStatus, setMockStatus] = useState<MockStatus>('live');
+  const [payloadText, setPayloadText] = useState(() =>
+    JSON.stringify(buildWebhookPingPayload(new Date('2026-08-29T00:00:00.000Z')), null, 2)
+  );
   const [selectedLanguage, setSelectedLanguage] = useState<SignatureLanguage>('node');
-  const [result, setResult] = useState<SandboxReplayResponse | null>(null);
+  const [result, setResult] = useState<WebhookResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [previewDate] = useState(() => new Date());
 
-  const payloadText = useMemo(
-    () => JSON.stringify(buildSamplePayload(eventType, previewDate), null, 2),
-    [eventType, previewDate]
-  );
   const signatureSnippets = useMemo(
     () => buildSignatureSnippets(webhookUrl, payloadText),
     [payloadText, webhookUrl]
   );
 
-  const handleSend = async (event: React.FormEvent) => {
+  const handleSendPing = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     setResult(null);
+
+    let parsedPayload: unknown;
+    try {
+      parsedPayload = JSON.parse(payloadText);
+    } catch {
+      setError('Payload must be valid JSON before it can be sent.');
+      return;
+    }
+
     setIsSending(true);
+    const startedAt = performance.now();
 
     try {
-      const response = await fetch(`${API_BASE_URL}/webhooks/sandbox/replay`, {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session?.accessToken}`,
+          'X-Stellar-Alerts-Sandbox': 'true',
         },
-        body: JSON.stringify({
-          eventType,
-          targetUrl: webhookUrl,
-          ...(mockStatus === 'live' ? {} : { mockStatusCode: Number(mockStatus) }),
-        }),
+        body: JSON.stringify(parsedPayload),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data?.message ?? data?.error ?? `Sandbox replay failed (${response.status})`);
-        return;
-      }
-      setResult(data as SandboxReplayResponse);
+      const body = await response.text();
+      const responseTimeMs = Math.round(performance.now() - startedAt);
+      setResult({
+        status: response.status,
+        responseTimeMs,
+        body: body || '(empty response body)',
+        headers: Array.from(response.headers.entries()).slice(0, 8),
+      });
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Sandbox replay failed');
+      const responseTimeMs = Math.round(performance.now() - startedAt);
+      setError(
+        requestError instanceof Error
+          ? `${requestError.message} (${responseTimeMs}ms)`
+          : `Webhook request failed (${responseTimeMs}ms)`
+      );
     } finally {
       setIsSending(false);
     }
   };
 
-  const finalAttempt = result ? result.attempts[result.attempts.length - 1] : null;
-
   return (
     <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-xl shadow-xl mb-8">
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">Webhook Sandbox</h2>
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <span>????</span> Webhook Sandbox
+          </h2>
           <p className="text-sm text-slate-400 mt-1">
-            Replay sample events against your receiver, or simulate 200, 429 and 500 responses to test retry handling.
+            Send signed payment samples and inspect the endpoint response.
           </p>
         </div>
         <div className="rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 px-3 py-1 text-xs font-semibold">
@@ -213,7 +159,7 @@ export const WebhookSandbox: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <form onSubmit={handleSend} className="space-y-4">
+        <form onSubmit={handleSendPing} className="space-y-4">
           <div>
             <label htmlFor="webhook-sandbox-url" className="block text-xs font-semibold text-slate-400 mb-1">
               Webhook URL
@@ -228,51 +174,14 @@ export const WebhookSandbox: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="webhook-sandbox-event" className="block text-xs font-semibold text-slate-400 mb-1">
-                Sample event
-              </label>
-              <select
-                id="webhook-sandbox-event"
-                value={eventType}
-                onChange={(event) => setEventType(event.target.value as SandboxEventType)}
-                className="w-full px-4 py-3 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-cyan-500/80 focus:ring-1 focus:ring-cyan-500/40"
-              >
-                {EVENT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="webhook-sandbox-mock" className="block text-xs font-semibold text-slate-400 mb-1">
-                Receiver response
-              </label>
-              <select
-                id="webhook-sandbox-mock"
-                value={mockStatus}
-                onChange={(event) => setMockStatus(event.target.value as MockStatus)}
-                className="w-full px-4 py-3 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-cyan-500/80 focus:ring-1 focus:ring-cyan-500/40"
-              >
-                {MOCK_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div>
             <label htmlFor="webhook-sandbox-payload" className="block text-xs font-semibold text-slate-400 mb-1">
-              Payload preview
+              Test Payload
             </label>
             <textarea
               id="webhook-sandbox-payload"
               value={payloadText}
-              readOnly
+              onChange={(event) => setPayloadText(event.target.value)}
               rows={12}
               className="w-full px-4 py-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500/80 focus:ring-1 focus:ring-cyan-500/40"
             />
@@ -283,7 +192,7 @@ export const WebhookSandbox: React.FC = () => {
             disabled={isSending}
             className="w-full sm:w-auto px-5 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSending ? 'Sending...' : 'Send Test Webhook'}
+            {isSending ? 'Sending...' : 'Send Test Ping'}
           </button>
         </form>
 
@@ -296,51 +205,30 @@ export const WebhookSandbox: React.FC = () => {
               <div role="alert" className="text-sm text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg p-3">
                 {error}
               </div>
-            ) : result && finalAttempt ? (
+            ) : result ? (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-3">
                     <div className="text-[11px] text-slate-500 uppercase font-semibold">Status</div>
-                    <div data-testid="final-status" className="text-2xl font-bold text-cyan-300">
-                      {finalAttempt.status ?? 'No response'}
-                    </div>
+                    <div className="text-2xl font-bold text-cyan-300">{result.status}</div>
                   </div>
                   <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-3">
-                    <div className="text-[11px] text-slate-500 uppercase font-semibold">Round-trip latency</div>
-                    <div data-testid="final-latency" className="text-2xl font-bold text-emerald-300">
-                      {finalAttempt.latencyMs}ms
-                    </div>
+                    <div className="text-[11px] text-slate-500 uppercase font-semibold">Response Time</div>
+                    <div className="text-2xl font-bold text-emerald-300">{result.responseTimeMs}ms</div>
                   </div>
                 </div>
-
-                <div>
-                  <div className="text-[11px] text-slate-500 uppercase font-semibold mb-1">
-                    Attempts ({result.mode === 'mock' ? 'simulated' : 'live'}, {result.totalLatencyMs}ms total)
-                  </div>
-                  <ol data-testid="attempt-list" className="space-y-1 text-xs text-slate-300">
-                    {result.attempts.map((attempt) => (
-                      <li key={attempt.attempt} className="rounded-lg bg-black/30 border border-slate-800 px-3 py-2">
-                        #{attempt.attempt}: {describeAttemptOutcome(attempt)} in {attempt.latencyMs}ms
-                        {attempt.backoffMs !== null ? ` - retry in ${attempt.backoffMs}ms` : ''}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
                 <div>
                   <div className="text-[11px] text-slate-500 uppercase font-semibold mb-1">Headers</div>
                   <pre className="max-h-24 overflow-auto rounded-lg bg-black/30 border border-slate-800 p-3 text-xs text-slate-300">
-                    {Object.keys(finalAttempt.headers).length > 0
-                      ? Object.entries(finalAttempt.headers)
-                          .map(([key, value]) => `${key}: ${value}`)
-                          .join('\n')
+                    {result.headers.length > 0
+                      ? result.headers.map(([key, value]) => `${key}: ${value}`).join('\n')
                       : '(no readable response headers)'}
                   </pre>
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-500 uppercase font-semibold mb-1">Body</div>
                   <pre className="max-h-32 overflow-auto rounded-lg bg-black/30 border border-slate-800 p-3 text-xs text-slate-300 whitespace-pre-wrap">
-                    {finalAttempt.body || finalAttempt.error || '(empty response body)'}
+                    {result.body}
                   </pre>
                 </div>
               </div>

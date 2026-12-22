@@ -147,11 +147,14 @@ function getPublicResolvedIps(resolvedIps: string[]): string[] {
 }
 
 function buildUrlForResolvedIp(targetUrl: string, resolvedIp: string): string {
+  const parsedUrl = new URL(targetUrl);
   const isIpv6 = net.isIPv6(resolvedIp);
   const host = isIpv6 ? `[${resolvedIp}]` : resolvedIp;
+  const port = parsedUrl.port || (parsedUrl.protocol === 'https:' ? '443' : '80');
 
   const rewritten = new URL(targetUrl);
   rewritten.hostname = host;
+  rewritten.port = port;
 
   return rewritten.toString();
 }
@@ -338,7 +341,6 @@ export async function ssrfSafeFetch(
   while (true) {
     assertBodySizeLimit(init.body, maxRequestBytes, 'Request body', currentUrl);
 
-    // Validate current hop and derive public resolved IP candidates
     const validation = await validateUrlForSsrf(currentUrl, init.ssrfOptions);
     const candidateUrls = validation.resolvedIps.map((ip) => buildUrlForResolvedIp(currentUrl, ip));
 
@@ -411,8 +413,6 @@ export async function ssrfSafeFetch(
       throw lastError;
     }
 
-    break;
+    throw new Error('Unable to complete validated request');
   }
-
-  return new Response(null, { status: 204 });
 }

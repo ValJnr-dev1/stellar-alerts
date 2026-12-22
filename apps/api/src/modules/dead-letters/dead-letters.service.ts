@@ -115,35 +115,6 @@ export class DeadLettersService {
   }
 
   /**
-   * Fetches a dead letter scoped to an active workspace via its associated
-   * payment wallet, preventing cross-workspace access while allowing authorized
-   * workspace operators to inspect and replay shared workspace alerts (#1212).
-   */
-  async getInWorkspace(id: string, workspaceId: string) {
-    const deadLetter = await prisma.deadLetter.findFirst({
-      where: {
-        id,
-        payment: {
-          wallet: {
-            workspaceId,
-            deletedAt: null,
-          },
-        },
-      },
-      include: {
-        auditLogs: {
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
-
-    if (!deadLetter) {
-      throw new Error('Dead letter not found');
-    }
-    return deadLetter;
-  }
-
-  /**
    * Replays a dead letter through the real dispatch pipeline. Delivered
    * channels are skipped by the idempotency gate and concurrent replays of the
    * same dead letter collapse to a single provider request (#272), so replay
@@ -151,34 +122,7 @@ export class DeadLettersService {
    */
   async replay(id: string, userId: string): Promise<ReplayResult> {
     const deadLetter = await this.get(id, userId);
-    return this.executeReplay(deadLetter, userId);
-  }
 
-  /**
-   * Workspace-scoped dead-letter replay delegating to the exact same idempotent
-   * dispatch and audit pipeline used by `replay()`.
-   */
-  async replayInWorkspace(
-    id: string,
-    actorUserId: string,
-    workspaceId: string,
-  ): Promise<ReplayResult> {
-    const deadLetter = await this.getInWorkspace(id, workspaceId);
-    return this.executeReplay(deadLetter, actorUserId);
-  }
-
-  private async executeReplay(
-    deadLetter: {
-      id: string;
-      status: string;
-      payload: unknown;
-      deliveryKey: string | null;
-      paymentId: string | null;
-      channel: string;
-      destination: string | null;
-    },
-    actorUserId: string,
-  ): Promise<ReplayResult> {
     if (deadLetter.status === 'suppressed') {
       throw new Error('Suppressed dead letters cannot be replayed');
     }
@@ -203,7 +147,7 @@ export class DeadLettersService {
     await prisma.deadLetterAudit.create({
       data: {
         deadLetterId: deadLetter.id,
-        actorUserId,
+        actorUserId: userId,
         action: delivered ? 'retry' : 'retry_failed',
         note: delivered
           ? 'Replayed through dispatch pipeline; provider acknowledged delivery'

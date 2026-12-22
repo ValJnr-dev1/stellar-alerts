@@ -1,6 +1,90 @@
-import crypto from 'crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 
-const SEPARATOR = ':';
+const ALGORITHM = 'aes-256-gcm';
+
+/**
+ * Derives the 32-byte key buffer from the hex env var.
+ * Falls back to 64 zero-hex chars (all-zero key) when VAULT_MASTER_KEY is not set.
+ * In production, VAULT_MASTER_KEY must be set to a cryptographically random 64-char hex string.
+ */
+function getMasterKey(): Buffer {
+  const keyHex = process.env.VAULT_MASTER_KEY || '0'.repeat(64);
+  if (keyHex.length !== 64) {
+    throw new Error('VAULT_MASTER_KEY must be exactly 64 hex characters (32 bytes)');
+  }
+  return Buffer.from(keyHex, 'hex');
+}
+
+export interface VaultEncrypted {
+  ciphertext: string; // hex
+  iv: string;         // hex, 12 bytes
+  authTag: string;    // hex, 16 bytes
+}
+
+/**
+ * Encrypts plaintext using AES-256-GCM.
+ * Returns ciphertext, iv, and authTag for storage.
+ */
+export function encrypt(plaintext: string): VaultEncrypted {
+  const key = getMasterKey();
+  const iv = randomBytes(12); // 96-bit IV recommended for GCM
+  const cipher = createCipheriv(ALGORITHM, key, iv);
+
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+
+  return {
+    ciphertext: encrypted.toString('hex'),
+    iv: iv.toString('hex'),
+    authTag: authTag.toString('hex'),
+  };
+}
+
+/**
+ * Decrypts a VaultEncrypted payload back to plaintext.
+ * Throws if the authTag verification fails (tampered data).
+ */
+export function decrypt(payload: VaultEncrypted): string {
+  const key = getMasterKey();
+  const iv = Buffer.from(payload.iv, 'hex');
+  const authTag = Buffer.from(payload.authTag, 'hex');
+  const ciphertext = Buffer.from(payload.ciphertext, 'hex');
+
+  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  decipher.setAuthTag(authTag);
+
+  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  return decrypted.toString('utf8');
+}
+
+/**
+ * Convenience: serialize VaultEncrypted to a single storable string.
+ * Format: `{iv}.{authTag}.{ciphertext}` (all hex segments)
+ */
+export function encryptToString(plaintext: string): string {
+  const { iv, authTag, ciphertext } = encrypt(plaintext);
+  return `${iv}.${authTag}.${ciphertext}`;
+}
+
+/**
+ * Convenience: deserialize and decrypt a stored vault string.
+ * Expects the format produced by encryptToString: `{iv}.{authTag}.{ciphertext}`
+ */
+export function decryptFromString(stored: string): string {
+  const parts = stored.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Invalid vault string format: expected "{iv}.{authTag}.{ciphertext}"');
+  }
+  const [iv, authTag, ciphertext] = parts;
+  return decrypt({ iv, authTag, ciphertext });
+}
+
+export interface KeyRotationOptions {
+  newKey: string;
+  newVersion: string;
+  batchSize?: number;
+  dryRun?: boolean;
+}
 
 export interface EncryptedSecretParts {
   version: string;
@@ -9,168 +93,71 @@ export interface EncryptedSecretParts {
   ciphertext: string;
 }
 
+const SEPARATOR = ':';
+
 export class CryptoVault {
-  private currentKey: Buffer;
-  private currentVersion: string;
-  private keys: Map<string, Buffer>;
+  private readonly keys = new Map<string, Buffer>();
 
-  constructor(
-    currentKey: string,
-    currentVersion: string = '1',
-    oldKeys: Record<string, string> = {}
-  ) {
-    this.currentVersion = currentVersion;
-    this.currentKey = this.deriveKey(currentKey);
-    this.keys = new Map([[currentVersion, this.currentKey]]);
-
-    for (const [version, key] of Object.entries(oldKeys)) {
-      this.keys.set(version, this.deriveKey(key));
-    }
+  constructor(masterKey: string, private readonly currentVersion: string, oldKeys: Record<string, string> = {}) {
+    this.keys.set(currentVersion, this.deriveKey(masterKey));
+    for (const [version, key] of Object.entries(oldKeys)) this.keys.set(version, this.deriveKey(key));
   }
 
   private deriveKey(key: string): Buffer {
-    // Ensure consistent 32-byte key for AES-256-GCM
-    const safeKey = key || 'default_master_encryption_key_32bytes_long!';
-    return crypto.createHash('sha256').update(safeKey).digest();
-  }
-
-  encrypt(plaintext: string): string {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', this.currentKey, iv);
-    const ciphertext = Buffer.concat([
-      cipher.update(plaintext, 'utf8'),
-      cipher.final(),
-    ]);
-    const authTag = cipher.getAuthTag();
-
-    return [
-      this.currentVersion,
-      iv.toString('base64'),
-      authTag.toString('base64'),
-      ciphertext.toString('base64'),
-    ].join(SEPARATOR);
-  }
-
-  decrypt(encrypted: string): string {
-    const parts = encrypted.split(SEPARATOR);
-    if (parts.length !== 4) {
-      throw new Error('Invalid encrypted secret format');
-    }
-
-    const [version, iv, authTag, ciphertext] = parts;
-    const key = this.keys.get(version);
-
-    if (!key) {
-      throw new Error(`Unknown encryption key version: ${version}`);
-    }
-
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      key,
-      Buffer.from(iv, 'base64')
-    );
-    decipher.setAuthTag(Buffer.from(authTag, 'base64'));
-
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(ciphertext, 'base64')),
-      decipher.final(),
-    ]);
-
-    return decrypted.toString('utf8');
+    return Buffer.from(key, 'hex').length === 32
+      ? Buffer.from(key, 'hex')
+      : createHash('sha256').update(key).digest();
   }
 
   encryptParts(plaintext: string): EncryptedSecretParts {
-    const encrypted = this.encrypt(plaintext);
-    const [version, iv, authTag, ciphertext] = encrypted.split(SEPARATOR);
-    return { version, iv, authTag, ciphertext };
+    const iv = randomBytes(12);
+    const cipher = createCipheriv(ALGORITHM, this.keys.get(this.currentVersion)!, iv);
+    const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+    return { version: this.currentVersion, iv: iv.toString('base64'), authTag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
   }
 
-  decryptParts(
-    parts:
-      | EncryptedSecretParts
-      | WebhookSecretParts
-      | {
-          keyVersion?: string | number;
-          version?: string | number;
-          secretIv?: string;
-          iv?: string;
-          secretAuthTag?: string;
-          authTag?: string;
-          secretCiphertext?: string;
-          ciphertext?: string;
-        }
-  ): string {
-    const version = String((parts as any).version ?? (parts as any).keyVersion ?? '');
-    const iv = (parts as any).iv ?? (parts as any).secretIv ?? '';
-    const authTag = (parts as any).authTag ?? (parts as any).secretAuthTag ?? '';
-    const ciphertext = (parts as any).ciphertext ?? (parts as any).secretCiphertext ?? '';
-    return this.decrypt([version, iv, authTag, ciphertext].join(SEPARATOR));
+  encrypt(plaintext: string): string {
+    const parts = this.encryptParts(plaintext);
+    return [parts.version, parts.iv, parts.authTag, parts.ciphertext].join(SEPARATOR);
   }
 
-  reencrypt(
-    encrypted:
-      | string
-      | EncryptedSecretParts
-      | WebhookSecretParts
-      | Record<string, any>
-  ): string {
-    const plaintext = typeof encrypted === 'string' ? this.decrypt(encrypted) : this.decryptParts(encrypted);
-    return this.encrypt(plaintext);
+  decryptParts(parts: { version?: string | number; keyVersion?: string | number; iv?: string; secretIv?: string; authTag?: string; secretAuthTag?: string; ciphertext?: string; secretCiphertext?: string }): string {
+    const version = String(parts.version ?? parts.keyVersion ?? '');
+    const iv = parts.iv ?? parts.secretIv ?? '';
+    const authTag = parts.authTag ?? parts.secretAuthTag ?? '';
+    const ciphertext = parts.ciphertext ?? parts.secretCiphertext ?? '';
+    if (!version || !iv || !authTag || !ciphertext) throw new Error('Invalid encrypted secret format');
+    const key = this.keys.get(version);
+    if (!key) throw new Error(`Unknown encryption key version: ${version}`);
+    const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(authTag, 'base64'));
+    return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64')), decipher.final()]).toString('utf8');
   }
 
-  reencryptParts(
-    encrypted:
-      | string
-      | EncryptedSecretParts
-      | WebhookSecretParts
-      | Record<string, any>
-  ): EncryptedSecretParts {
-    return this.encryptParts(
-      typeof encrypted === 'string' ? this.decrypt(encrypted) : this.decryptParts(encrypted)
-    );
+  decrypt(encrypted: string): string {
+    const [version, iv, authTag, ciphertext, ...rest] = encrypted.split(SEPARATOR);
+    if (rest.length || !ciphertext) throw new Error('Invalid encrypted secret format');
+    return this.decryptParts({ version, iv, authTag, ciphertext });
+  }
+
+  reencrypt(encrypted: string): string { return this.encrypt(this.decrypt(encrypted)); }
+  reencryptParts(parts: Parameters<CryptoVault['decryptParts']>[0]): EncryptedSecretParts {
+    return this.encryptParts(this.decryptParts(parts));
   }
 }
 
-const oldKeys = process.env.MASTER_ENCRYPTION_OLD_KEYS
-  ? JSON.parse(process.env.MASTER_ENCRYPTION_OLD_KEYS)
-  : {};
+
+let parsedOldKeys: Record<string, string> = {};
+try {
+  if (process.env.MASTER_ENCRYPTION_OLD_KEYS) {
+    parsedOldKeys = JSON.parse(process.env.MASTER_ENCRYPTION_OLD_KEYS);
+  }
+} catch (e) {
+  parsedOldKeys = {};
+}
 
 export const cryptoVault = new CryptoVault(
-  process.env.MASTER_ENCRYPTION_KEY!,
+  process.env.MASTER_ENCRYPTION_KEY || 'default_master_encryption_key_32bytes_long!',
   process.env.MASTER_ENCRYPTION_KEY_VERSION ?? '1',
-  oldKeys
+  parsedOldKeys
 );
-
-export interface WebhookSecretParts {
-  secretCiphertext: string;
-  secretIv: string;
-  secretAuthTag: string;
-  keyVersion: number;
-}
-
-/** Combines split DB secret fields into the `version:iv:authTag:ciphertext` format CryptoVault expects. */
-export function joinEncryptedSecretParts(parts: WebhookSecretParts): string {
-  return [String(parts.keyVersion), parts.secretIv, parts.secretAuthTag, parts.secretCiphertext].join(SEPARATOR);
-}
-
-/** Splits a CryptoVault-encrypted string into the DB's separate secret fields. */
-export function splitEncryptedSecret(encrypted: string): WebhookSecretParts {
-  const [version, iv, authTag, ciphertext] = encrypted.split(SEPARATOR);
-  return { secretCiphertext: ciphertext, secretIv: iv, secretAuthTag: authTag, keyVersion: Number(version) };
-}
-
-/** Decrypts a webhook secret from its combined encrypted string form. */
-export function decryptSecret(encrypted: string): string {
-  return cryptoVault.decrypt(encrypted);
-}
-
-/** Re-encrypts a webhook record with the latest master encryption key. */
-export function reencryptWebhookSecret(parts: WebhookSecretParts): WebhookSecretParts {
-  const partsEncrypted = cryptoVault.reencryptParts(parts);
-  return {
-    secretCiphertext: partsEncrypted.ciphertext,
-    secretIv: partsEncrypted.iv,
-    secretAuthTag: partsEncrypted.authTag,
-    keyVersion: Number(partsEncrypted.version),
-  };
-}

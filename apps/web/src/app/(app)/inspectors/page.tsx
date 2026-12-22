@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { PaymentDTO, WalletDTO } from '@stellar-alerts/shared';
+import { PaymentDTO } from '@stellar-alerts/shared';
 import {
-  DeliveryActivityCenter,
   PaymentTable,
   WebhookSandbox,
   SorobanSimulationSandbox,
@@ -16,7 +15,6 @@ export default function InspectorsPage() {
   const { data: session } = useSession();
   const batchReader = useBatchReader();
   const [payments, setPayments] = useState<PaymentDTO[]>([]);
-  const [wallets, setWallets] = useState<WalletDTO[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchPayments = useCallback(async () => {
@@ -25,7 +23,6 @@ export default function InspectorsPage() {
     try {
       const data = await batchReader.fetchUserPortfolioBatched();
       setPayments(data.payments);
-      setWallets(data.wallets);
     } catch (err) {
       console.error('Failed to fetch payments:', err);
     } finally {
@@ -42,26 +39,16 @@ export default function InspectorsPage() {
       <div>
         <h1 className="text-3xl font-extrabold text-white tracking-tight">Inspectors & Delivery Debugging</h1>
         <p className="text-gray-400 text-sm mt-1 max-w-xl">
-          Audit payment history, inspect workspace-scoped notification delivery activity across channels, and manage dead-letter replays.
+          Audit payment history and inspect terminal notification failures with replay &amp; suppression controls.
         </p>
       </div>
-
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-lg font-bold text-white">Notification Delivery Activity Center</h2>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Searchable cross-channel delivery history scoped to your active workspace, with attempt counts, redacted failure summaries, and eligible retry actions (#1212).
-          </p>
-        </div>
-        <DeliveryActivityCenter wallets={wallets} />
-      </section>
 
       <section className="space-y-4">
         <h2 className="text-lg font-bold text-white">Payment Ledger</h2>
         <PaymentTable payments={payments} isLoading={isLoading} />
       </section>
 
-      <section id="dead-letter-queue" className="space-y-4">
+      <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-white">Dead Letter Queue</h2>

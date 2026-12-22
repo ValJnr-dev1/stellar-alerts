@@ -46,18 +46,7 @@ This document outlines the implementation status and roadmap for Stellar Alerts.
 
 ---
 
-### Phase 5: Multi-Workspace, Role-Based Experiences & SecOps Isolation
-See [docs/WORKSPACE_RBAC_ARCHITECTURE.md](docs/WORKSPACE_RBAC_ARCHITECTURE.md) for the full 4-layer architecture (`Identity → Workspace → Authorization → Experience`).
-
-- [x] **M1 — Workspace & RBAC Foundation:** Prisma models (`Workspace`, `WorkspaceMember`, `MemberExperience`, `WorkspaceInvitation`, `WorkspaceAuditLog`, `PlatformAuditLog`), `Role × Experience` authorization middleware, and `PlatformRole` containment on `POST /audit/commit` & `/admin/*`
-- [x] **M2 — Personal / Freelancer Experience (Priority 1):** Public 3-workspace landing & sign-in (`Personal`, `Business`, `Project` — zero public SecOps), permission-aware sidebar, above-the-fold Day-1 dashboard, 2-step onboarding, 1-click Telegram linking (`TelegramSyncCode`), and tabbed Settings with 2FA/MFA
-- [ ] **M3 — Business / Merchant & Teams:** Business profile & receipt branding, multi-wallet tags & analytics, Anchor (SEP-24/31) visibility, and Owner/Admin team invitation & experience-grant UI (`/settings/team`)
-- [ ] **M4 — Project / Developer & Soroban Console:** Scoped API Keys CRUD UI, Webhooks & DLQ console, Testnet/Mainnet switcher, consolidated API Explorer, and `/soroban` inside `AppShell`
-- [ ] **M5 — Internal SecOps & External Integrations:** Persisted `Incident` model & `/internal/incidents` gated by `PlatformRole`, `PlatformAuditLog` UI, and incremental external payment-provider reconciliation
-
----
-
-### Phase 6: Production & Community Scaling (Future Backlog)
+### Phase 5: Production & Community Scaling (Future Backlog)
 - [ ] Implement play-to-earn & Soroban SAC token reward incentives
 - [ ] Playwright E2E browser automation test suite
 - [ ] Push Notification Service Worker & PWA Manifest

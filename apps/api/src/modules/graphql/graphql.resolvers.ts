@@ -1,5 +1,6 @@
 import { Redis } from 'ioredis';
 import { prisma } from '../../lib/prisma';
+import { GraphqlContext, requireFieldPermission } from './workspace-graphql-context';
 
 interface PaymentFilter {
   walletId?: string;
@@ -56,88 +57,123 @@ async function* redisChannelIterator(
   }
 }
 
-export const createResolvers = (redis: Redis) => ({
-  Query: {
-    health: () => 'ok',
-  },
-  Subscription: {
-    paymentStream: {
-      subscribe: async (_: unknown, { filter }: { filter?: PaymentFilter }) => {
-        const subscriber = redis.duplicate();
-        await subscriber.subscribe('payments');
+export interface ResolverDeps {
+  prismaClient?: any;
+}
 
-        const asyncIterator = {
-          [Symbol.asyncIterator]: async function* () {
-            try {
-              for await (const message of redisChannelIterator(subscriber, 'payments')) {
-                const payment = JSON.parse(message);
+export const createResolvers = (redis: Redis, deps: ResolverDeps = {}) => {
+  const db = deps.prismaClient ?? prisma;
 
-                if (filter) {
-                  if (filter.walletId && payment.walletId !== filter.walletId) continue;
-                  if (filter.asset && payment.asset !== filter.asset) continue;
-                  if (filter.minAmount && parseFloat(payment.amount) < filter.minAmount) continue;
+  return {
+    Query: {
+      health: () => 'ok',
+      wallets: async (_: unknown, __: unknown, ctx: GraphqlContext) => {
+        const ws = requireFieldPermission(ctx, 'payments:read');
+        return db.wallet.findMany({
+          where: { userId: ws.userId },
+        });
+      },
+      sorobanEvents: async (
+        _: unknown,
+        { filter }: { filter?: SorobanEventFilter },
+        ctx: GraphqlContext,
+      ) => {
+        const ws = requireFieldPermission(ctx, 'soroban:read');
+        return db.sorobanEvent.findMany({
+          where: {
+            workspaceId: ws.workspaceId,
+            ...(filter?.contractId ? { contractId: filter.contractId } : {}),
+          },
+        });
+      },
+    },
+    Wallet: {
+      payments: async (parent: { id: string }, _: unknown, ctx: GraphqlContext) => {
+        const ws = requireFieldPermission(ctx, 'payments:read');
+        if (ctx.loaders?.paymentsByWalletId) {
+          return ctx.loaders.paymentsByWalletId.load(parent.id);
+        }
+        return db.payment.findMany({
+          where: { walletId: parent.id, wallet: { userId: ws.userId } },
+        });
+      },
+    },
+    Subscription: {
+      paymentStream: {
+        subscribe: async (_: unknown, { filter }: { filter?: PaymentFilter }) => {
+          const subscriber = redis.duplicate();
+          await subscriber.subscribe('payments');
+
+          const asyncIterator = {
+            [Symbol.asyncIterator]: async function* () {
+              try {
+                for await (const message of redisChannelIterator(subscriber, 'payments')) {
+                  const payment = JSON.parse(message);
+
+                  if (filter) {
+                    if (filter.walletId && payment.walletId !== filter.walletId) continue;
+                    if (filter.asset && payment.asset !== filter.asset) continue;
+                    if (filter.minAmount && parseFloat(payment.amount) < filter.minAmount) continue;
+                  }
+
+                  yield payment;
                 }
-
-                yield payment;
+              } finally {
+                await subscriber.quit();
               }
-            } finally {
-              await subscriber.quit();
-            }
-          },
-        };
+            },
+          };
 
-        return asyncIterator;
+          return asyncIterator;
+        },
       },
-    },
-    sorobanEventStream: {
-      subscribe: async (_: unknown, { filter }: { filter?: SorobanEventFilter }) => {
-        const subscriber = redis.duplicate();
-        await subscriber.subscribe('soroban_events');
+      sorobanEventStream: {
+        subscribe: async (_: unknown, { filter }: { filter?: SorobanEventFilter }) => {
+          const subscriber = redis.duplicate();
+          await subscriber.subscribe('soroban_events');
 
-        const asyncIterator = {
-          [Symbol.asyncIterator]: async function* () {
-            try {
-              for await (const message of redisChannelIterator(subscriber, 'soroban_events')) {
-                const event = JSON.parse(message);
+          const asyncIterator = {
+            [Symbol.asyncIterator]: async function* () {
+              try {
+                for await (const message of redisChannelIterator(subscriber, 'soroban_events')) {
+                  const event = JSON.parse(message);
 
-                if (filter) {
-                  if (filter.contractId && event.contractId !== filter.contractId) continue;
-                  if (filter.topicSymbol && event.topicSymbol !== filter.topicSymbol) continue;
+                  if (filter) {
+                    if (filter.contractId && event.contractId !== filter.contractId) continue;
+                    if (filter.topicSymbol && event.topicSymbol !== filter.topicSymbol) continue;
+                  }
+
+                  yield event;
                 }
-
-                yield event;
+              } finally {
+                await subscriber.quit();
               }
-            } finally {
-              await subscriber.quit();
-            }
-          },
-        };
+            },
+          };
 
-        return asyncIterator;
+          return asyncIterator;
+        },
+      },
+      systemMetrics: {
+        subscribe: async () => {
+          const subscriber = redis.duplicate();
+          await subscriber.subscribe('system_metrics');
+
+          const asyncIterator = {
+            [Symbol.asyncIterator]: async function* () {
+              try {
+                for await (const message of redisChannelIterator(subscriber, 'system_metrics')) {
+                  yield JSON.parse(message);
+                }
+              } finally {
+                await subscriber.quit();
+              }
+            },
+          };
+
+          return asyncIterator;
+        },
       },
     },
-    systemMetrics: {
-      subscribe: async () => {
-        const subscriber = redis.duplicate();
-        await subscriber.subscribe('system_metrics');
-
-        const asyncIterator = {
-          [Symbol.asyncIterator]: async function* () {
-            try {
-              for await (const message of redisChannelIterator(subscriber, 'system_metrics')) {
-                yield JSON.parse(message);
-              }
-            } finally {
-              await subscriber.quit();
-            }
-          },
-        };
-
-        return asyncIterator;
-      },
-    },
-  },
-});
-
-// Satisfy the import so prisma tree-shaking keeps it available
-void prisma;
+  };
+};

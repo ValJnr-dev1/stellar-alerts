@@ -211,35 +211,4 @@ describe('DeadLettersService (#273)', () => {
       }),
     );
   });
-
-  it('replays a workspace-scoped dead letter through the idempotent pipeline and records the acting operator', async () => {
-    mockPrisma.deadLetter.findFirst.mockResolvedValue({ ...pendingDeadLetter });
-    mockPrisma.notificationDeliveryAttempt.findFirst.mockResolvedValue({ id: 'att-ok' });
-
-    const result = await deadLettersService.replayInWorkspace('dl-1', userB, 'ws-1');
-
-    expect(result.success).toBe(true);
-    expect(mockPrisma.deadLetter.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: 'dl-1',
-          payment: { wallet: { workspaceId: 'ws-1', deletedAt: null } },
-        },
-      }),
-    );
-    expect(mockPrisma.deadLetterAudit.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ deadLetterId: 'dl-1', actorUserId: userB, action: 'retry' }),
-      }),
-    );
-  });
-
-  it('rejects workspace-scoped replay when dead letter is outside the active workspace', async () => {
-    mockPrisma.deadLetter.findFirst.mockResolvedValue(null);
-
-    await expect(deadLettersService.replayInWorkspace('dl-1', userB, 'ws-other')).rejects.toThrow(
-      'Dead letter not found',
-    );
-    expect(mockProcessAlertDispatch).not.toHaveBeenCalled();
-  });
 });

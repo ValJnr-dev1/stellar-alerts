@@ -27,8 +27,8 @@ export type AggregateWorkspace = {
 export type WorkspaceMinAggregateOutputType = {
   id: string | null
   name: string | null
-  type: string | null
-  status: string | null
+  slug: string | null
+  ownerId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -36,8 +36,8 @@ export type WorkspaceMinAggregateOutputType = {
 export type WorkspaceMaxAggregateOutputType = {
   id: string | null
   name: string | null
-  type: string | null
-  status: string | null
+  slug: string | null
+  ownerId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -45,8 +45,8 @@ export type WorkspaceMaxAggregateOutputType = {
 export type WorkspaceCountAggregateOutputType = {
   id: number
   name: number
-  type: number
-  status: number
+  slug: number
+  ownerId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -56,8 +56,8 @@ export type WorkspaceCountAggregateOutputType = {
 export type WorkspaceMinAggregateInputType = {
   id?: true
   name?: true
-  type?: true
-  status?: true
+  slug?: true
+  ownerId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -65,8 +65,8 @@ export type WorkspaceMinAggregateInputType = {
 export type WorkspaceMaxAggregateInputType = {
   id?: true
   name?: true
-  type?: true
-  status?: true
+  slug?: true
+  ownerId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -74,8 +74,8 @@ export type WorkspaceMaxAggregateInputType = {
 export type WorkspaceCountAggregateInputType = {
   id?: true
   name?: true
-  type?: true
-  status?: true
+  slug?: true
+  ownerId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -156,8 +156,8 @@ export type WorkspaceGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
 export type WorkspaceGroupByOutputType = {
   id: string
   name: string
-  type: string
-  status: string
+  slug: string
+  ownerId: string
   createdAt: Date
   updatedAt: Date
   _count: WorkspaceCountAggregateOutputType | null
@@ -186,56 +186,44 @@ export type WorkspaceWhereInput = {
   NOT?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
   id?: Prisma.StringFilter<"Workspace"> | string
   name?: Prisma.StringFilter<"Workspace"> | string
-  type?: Prisma.StringFilter<"Workspace"> | string
-  status?: Prisma.StringFilter<"Workspace"> | string
+  slug?: Prisma.StringFilter<"Workspace"> | string
+  ownerId?: Prisma.StringFilter<"Workspace"> | string
   createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
-  members?: Prisma.WorkspaceMemberListRelationFilter
-  invitations?: Prisma.WorkspaceInvitationListRelationFilter
-  auditLogs?: Prisma.WorkspaceAuditLogListRelationFilter
-  wallets?: Prisma.WalletListRelationFilter
-  apiKeys?: Prisma.ApiKeyListRelationFilter
-  breakGlassGrants?: Prisma.BreakGlassGrantListRelationFilter
+  owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionListRelationFilter
 }
 
 export type WorkspaceOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  status?: Prisma.SortOrder
+  slug?: Prisma.SortOrder
+  ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-  members?: Prisma.WorkspaceMemberOrderByRelationAggregateInput
-  invitations?: Prisma.WorkspaceInvitationOrderByRelationAggregateInput
-  auditLogs?: Prisma.WorkspaceAuditLogOrderByRelationAggregateInput
-  wallets?: Prisma.WalletOrderByRelationAggregateInput
-  apiKeys?: Prisma.ApiKeyOrderByRelationAggregateInput
-  breakGlassGrants?: Prisma.BreakGlassGrantOrderByRelationAggregateInput
+  owner?: Prisma.UserOrderByWithRelationInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionOrderByRelationAggregateInput
 }
 
 export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  slug?: string
   AND?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
   OR?: Prisma.WorkspaceWhereInput[]
   NOT?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
   name?: Prisma.StringFilter<"Workspace"> | string
-  type?: Prisma.StringFilter<"Workspace"> | string
-  status?: Prisma.StringFilter<"Workspace"> | string
+  ownerId?: Prisma.StringFilter<"Workspace"> | string
   createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
-  members?: Prisma.WorkspaceMemberListRelationFilter
-  invitations?: Prisma.WorkspaceInvitationListRelationFilter
-  auditLogs?: Prisma.WorkspaceAuditLogListRelationFilter
-  wallets?: Prisma.WalletListRelationFilter
-  apiKeys?: Prisma.ApiKeyListRelationFilter
-  breakGlassGrants?: Prisma.BreakGlassGrantListRelationFilter
-}, "id">
+  owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionListRelationFilter
+}, "id" | "slug">
 
 export type WorkspaceOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  status?: Prisma.SortOrder
+  slug?: Prisma.SortOrder
+  ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.WorkspaceCountOrderByAggregateInput
@@ -249,8 +237,8 @@ export type WorkspaceScalarWhereWithAggregatesInput = {
   NOT?: Prisma.WorkspaceScalarWhereWithAggregatesInput | Prisma.WorkspaceScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
   name?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
-  type?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
-  status?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
+  slug?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
+  ownerId?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Workspace"> | Date | string
 }
@@ -258,68 +246,48 @@ export type WorkspaceScalarWhereWithAggregatesInput = {
 export type WorkspaceCreateInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
+  owner: Prisma.UserCreateNestedOneWithoutWorkspacesInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionCreateNestedManyWithoutWorkspaceInput
 }
 
 export type WorkspaceUncheckedCreateInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
+  ownerId: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
 }
 
 export type WorkspaceUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
+  owner?: Prisma.UserUpdateOneRequiredWithoutWorkspacesNestedInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUpdateManyWithoutWorkspaceNestedInput
 }
 
 export type WorkspaceUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
 }
 
 export type WorkspaceCreateManyInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
+  ownerId: string
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -327,8 +295,7 @@ export type WorkspaceCreateManyInput = {
 export type WorkspaceUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -336,22 +303,27 @@ export type WorkspaceUpdateManyMutationInput = {
 export type WorkspaceUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
-export type WorkspaceNullableScalarRelationFilter = {
-  is?: Prisma.WorkspaceWhereInput | null
-  isNot?: Prisma.WorkspaceWhereInput | null
+export type WorkspaceListRelationFilter = {
+  every?: Prisma.WorkspaceWhereInput
+  some?: Prisma.WorkspaceWhereInput
+  none?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
 }
 
 export type WorkspaceCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  status?: Prisma.SortOrder
+  slug?: Prisma.SortOrder
+  ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -359,8 +331,8 @@ export type WorkspaceCountOrderByAggregateInput = {
 export type WorkspaceMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  status?: Prisma.SortOrder
+  slug?: Prisma.SortOrder
+  ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -368,8 +340,8 @@ export type WorkspaceMaxOrderByAggregateInput = {
 export type WorkspaceMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  status?: Prisma.SortOrder
+  slug?: Prisma.SortOrder
+  ownerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -379,524 +351,202 @@ export type WorkspaceScalarRelationFilter = {
   isNot?: Prisma.WorkspaceWhereInput
 }
 
-export type WorkspaceCreateNestedOneWithoutApiKeysInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutApiKeysInput, Prisma.WorkspaceUncheckedCreateWithoutApiKeysInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutApiKeysInput
+export type WorkspaceCreateNestedManyWithoutOwnerInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput> | Prisma.WorkspaceCreateWithoutOwnerInput[] | Prisma.WorkspaceUncheckedCreateWithoutOwnerInput[]
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutOwnerInput | Prisma.WorkspaceCreateOrConnectWithoutOwnerInput[]
+  createMany?: Prisma.WorkspaceCreateManyOwnerInputEnvelope
+  connect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+}
+
+export type WorkspaceUncheckedCreateNestedManyWithoutOwnerInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput> | Prisma.WorkspaceCreateWithoutOwnerInput[] | Prisma.WorkspaceUncheckedCreateWithoutOwnerInput[]
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutOwnerInput | Prisma.WorkspaceCreateOrConnectWithoutOwnerInput[]
+  createMany?: Prisma.WorkspaceCreateManyOwnerInputEnvelope
+  connect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+}
+
+export type WorkspaceUpdateManyWithoutOwnerNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput> | Prisma.WorkspaceCreateWithoutOwnerInput[] | Prisma.WorkspaceUncheckedCreateWithoutOwnerInput[]
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutOwnerInput | Prisma.WorkspaceCreateOrConnectWithoutOwnerInput[]
+  upsert?: Prisma.WorkspaceUpsertWithWhereUniqueWithoutOwnerInput | Prisma.WorkspaceUpsertWithWhereUniqueWithoutOwnerInput[]
+  createMany?: Prisma.WorkspaceCreateManyOwnerInputEnvelope
+  set?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  disconnect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  delete?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  connect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  update?: Prisma.WorkspaceUpdateWithWhereUniqueWithoutOwnerInput | Prisma.WorkspaceUpdateWithWhereUniqueWithoutOwnerInput[]
+  updateMany?: Prisma.WorkspaceUpdateManyWithWhereWithoutOwnerInput | Prisma.WorkspaceUpdateManyWithWhereWithoutOwnerInput[]
+  deleteMany?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
+}
+
+export type WorkspaceUncheckedUpdateManyWithoutOwnerNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput> | Prisma.WorkspaceCreateWithoutOwnerInput[] | Prisma.WorkspaceUncheckedCreateWithoutOwnerInput[]
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutOwnerInput | Prisma.WorkspaceCreateOrConnectWithoutOwnerInput[]
+  upsert?: Prisma.WorkspaceUpsertWithWhereUniqueWithoutOwnerInput | Prisma.WorkspaceUpsertWithWhereUniqueWithoutOwnerInput[]
+  createMany?: Prisma.WorkspaceCreateManyOwnerInputEnvelope
+  set?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  disconnect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  delete?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  connect?: Prisma.WorkspaceWhereUniqueInput | Prisma.WorkspaceWhereUniqueInput[]
+  update?: Prisma.WorkspaceUpdateWithWhereUniqueWithoutOwnerInput | Prisma.WorkspaceUpdateWithWhereUniqueWithoutOwnerInput[]
+  updateMany?: Prisma.WorkspaceUpdateManyWithWhereWithoutOwnerInput | Prisma.WorkspaceUpdateManyWithWhereWithoutOwnerInput[]
+  deleteMany?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
+}
+
+export type WorkspaceCreateNestedOneWithoutSubscriptionsInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedCreateWithoutSubscriptionsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutSubscriptionsInput
   connect?: Prisma.WorkspaceWhereUniqueInput
 }
 
-export type WorkspaceUpdateOneWithoutApiKeysNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutApiKeysInput, Prisma.WorkspaceUncheckedCreateWithoutApiKeysInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutApiKeysInput
-  upsert?: Prisma.WorkspaceUpsertWithoutApiKeysInput
-  disconnect?: Prisma.WorkspaceWhereInput | boolean
-  delete?: Prisma.WorkspaceWhereInput | boolean
+export type WorkspaceUpdateOneRequiredWithoutSubscriptionsNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedCreateWithoutSubscriptionsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutSubscriptionsInput
+  upsert?: Prisma.WorkspaceUpsertWithoutSubscriptionsInput
   connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutApiKeysInput, Prisma.WorkspaceUpdateWithoutApiKeysInput>, Prisma.WorkspaceUncheckedUpdateWithoutApiKeysInput>
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutSubscriptionsInput, Prisma.WorkspaceUpdateWithoutSubscriptionsInput>, Prisma.WorkspaceUncheckedUpdateWithoutSubscriptionsInput>
 }
 
-export type WorkspaceCreateNestedOneWithoutWalletsInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutWalletsInput, Prisma.WorkspaceUncheckedCreateWithoutWalletsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutWalletsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-}
-
-export type WorkspaceUpdateOneWithoutWalletsNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutWalletsInput, Prisma.WorkspaceUncheckedCreateWithoutWalletsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutWalletsInput
-  upsert?: Prisma.WorkspaceUpsertWithoutWalletsInput
-  disconnect?: Prisma.WorkspaceWhereInput | boolean
-  delete?: Prisma.WorkspaceWhereInput | boolean
-  connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutWalletsInput, Prisma.WorkspaceUpdateWithoutWalletsInput>, Prisma.WorkspaceUncheckedUpdateWithoutWalletsInput>
-}
-
-export type WorkspaceCreateNestedOneWithoutMembersInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutMembersInput, Prisma.WorkspaceUncheckedCreateWithoutMembersInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutMembersInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-}
-
-export type WorkspaceUpdateOneRequiredWithoutMembersNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutMembersInput, Prisma.WorkspaceUncheckedCreateWithoutMembersInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutMembersInput
-  upsert?: Prisma.WorkspaceUpsertWithoutMembersInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutMembersInput, Prisma.WorkspaceUpdateWithoutMembersInput>, Prisma.WorkspaceUncheckedUpdateWithoutMembersInput>
-}
-
-export type WorkspaceCreateNestedOneWithoutInvitationsInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutInvitationsInput, Prisma.WorkspaceUncheckedCreateWithoutInvitationsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutInvitationsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-}
-
-export type WorkspaceUpdateOneRequiredWithoutInvitationsNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutInvitationsInput, Prisma.WorkspaceUncheckedCreateWithoutInvitationsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutInvitationsInput
-  upsert?: Prisma.WorkspaceUpsertWithoutInvitationsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutInvitationsInput, Prisma.WorkspaceUpdateWithoutInvitationsInput>, Prisma.WorkspaceUncheckedUpdateWithoutInvitationsInput>
-}
-
-export type WorkspaceCreateNestedOneWithoutAuditLogsInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedCreateWithoutAuditLogsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutAuditLogsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-}
-
-export type WorkspaceUpdateOneRequiredWithoutAuditLogsNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedCreateWithoutAuditLogsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutAuditLogsInput
-  upsert?: Prisma.WorkspaceUpsertWithoutAuditLogsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutAuditLogsInput, Prisma.WorkspaceUpdateWithoutAuditLogsInput>, Prisma.WorkspaceUncheckedUpdateWithoutAuditLogsInput>
-}
-
-export type WorkspaceCreateNestedOneWithoutBreakGlassGrantsInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBreakGlassGrantsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBreakGlassGrantsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-}
-
-export type WorkspaceUpdateOneRequiredWithoutBreakGlassGrantsNestedInput = {
-  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBreakGlassGrantsInput>
-  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBreakGlassGrantsInput
-  upsert?: Prisma.WorkspaceUpsertWithoutBreakGlassGrantsInput
-  connect?: Prisma.WorkspaceWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutBreakGlassGrantsInput, Prisma.WorkspaceUpdateWithoutBreakGlassGrantsInput>, Prisma.WorkspaceUncheckedUpdateWithoutBreakGlassGrantsInput>
-}
-
-export type WorkspaceCreateWithoutApiKeysInput = {
+export type WorkspaceCreateWithoutOwnerInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionCreateNestedManyWithoutWorkspaceInput
 }
 
-export type WorkspaceUncheckedCreateWithoutApiKeysInput = {
+export type WorkspaceUncheckedCreateWithoutOwnerInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
 }
 
-export type WorkspaceCreateOrConnectWithoutApiKeysInput = {
+export type WorkspaceCreateOrConnectWithoutOwnerInput = {
   where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutApiKeysInput, Prisma.WorkspaceUncheckedCreateWithoutApiKeysInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput>
 }
 
-export type WorkspaceUpsertWithoutApiKeysInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutApiKeysInput, Prisma.WorkspaceUncheckedUpdateWithoutApiKeysInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutApiKeysInput, Prisma.WorkspaceUncheckedCreateWithoutApiKeysInput>
-  where?: Prisma.WorkspaceWhereInput
+export type WorkspaceCreateManyOwnerInputEnvelope = {
+  data: Prisma.WorkspaceCreateManyOwnerInput | Prisma.WorkspaceCreateManyOwnerInput[]
+  skipDuplicates?: boolean
 }
 
-export type WorkspaceUpdateToOneWithWhereWithoutApiKeysInput = {
-  where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutApiKeysInput, Prisma.WorkspaceUncheckedUpdateWithoutApiKeysInput>
-}
-
-export type WorkspaceUpdateWithoutApiKeysInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceUncheckedUpdateWithoutApiKeysInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceCreateWithoutWalletsInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceUncheckedCreateWithoutWalletsInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceCreateOrConnectWithoutWalletsInput = {
+export type WorkspaceUpsertWithWhereUniqueWithoutOwnerInput = {
   where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutWalletsInput, Prisma.WorkspaceUncheckedCreateWithoutWalletsInput>
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutOwnerInput, Prisma.WorkspaceUncheckedUpdateWithoutOwnerInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutOwnerInput, Prisma.WorkspaceUncheckedCreateWithoutOwnerInput>
 }
 
-export type WorkspaceUpsertWithoutWalletsInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutWalletsInput, Prisma.WorkspaceUncheckedUpdateWithoutWalletsInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutWalletsInput, Prisma.WorkspaceUncheckedCreateWithoutWalletsInput>
-  where?: Prisma.WorkspaceWhereInput
-}
-
-export type WorkspaceUpdateToOneWithWhereWithoutWalletsInput = {
-  where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutWalletsInput, Prisma.WorkspaceUncheckedUpdateWithoutWalletsInput>
-}
-
-export type WorkspaceUpdateWithoutWalletsInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceUncheckedUpdateWithoutWalletsInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceCreateWithoutMembersInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceUncheckedCreateWithoutMembersInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceCreateOrConnectWithoutMembersInput = {
+export type WorkspaceUpdateWithWhereUniqueWithoutOwnerInput = {
   where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutMembersInput, Prisma.WorkspaceUncheckedCreateWithoutMembersInput>
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutOwnerInput, Prisma.WorkspaceUncheckedUpdateWithoutOwnerInput>
 }
 
-export type WorkspaceUpsertWithoutMembersInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutMembersInput, Prisma.WorkspaceUncheckedUpdateWithoutMembersInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutMembersInput, Prisma.WorkspaceUncheckedCreateWithoutMembersInput>
-  where?: Prisma.WorkspaceWhereInput
+export type WorkspaceUpdateManyWithWhereWithoutOwnerInput = {
+  where: Prisma.WorkspaceScalarWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateManyMutationInput, Prisma.WorkspaceUncheckedUpdateManyWithoutOwnerInput>
 }
 
-export type WorkspaceUpdateToOneWithWhereWithoutMembersInput = {
-  where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutMembersInput, Prisma.WorkspaceUncheckedUpdateWithoutMembersInput>
+export type WorkspaceScalarWhereInput = {
+  AND?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
+  OR?: Prisma.WorkspaceScalarWhereInput[]
+  NOT?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
+  id?: Prisma.StringFilter<"Workspace"> | string
+  name?: Prisma.StringFilter<"Workspace"> | string
+  slug?: Prisma.StringFilter<"Workspace"> | string
+  ownerId?: Prisma.StringFilter<"Workspace"> | string
+  createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
 }
 
-export type WorkspaceUpdateWithoutMembersInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceUncheckedUpdateWithoutMembersInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceCreateWithoutInvitationsInput = {
+export type WorkspaceCreateWithoutSubscriptionsInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
+  owner: Prisma.UserCreateNestedOneWithoutWorkspacesInput
 }
 
-export type WorkspaceUncheckedCreateWithoutInvitationsInput = {
+export type WorkspaceUncheckedCreateWithoutSubscriptionsInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
+  ownerId: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
 }
 
-export type WorkspaceCreateOrConnectWithoutInvitationsInput = {
+export type WorkspaceCreateOrConnectWithoutSubscriptionsInput = {
   where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutInvitationsInput, Prisma.WorkspaceUncheckedCreateWithoutInvitationsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedCreateWithoutSubscriptionsInput>
 }
 
-export type WorkspaceUpsertWithoutInvitationsInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutInvitationsInput, Prisma.WorkspaceUncheckedUpdateWithoutInvitationsInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutInvitationsInput, Prisma.WorkspaceUncheckedCreateWithoutInvitationsInput>
+export type WorkspaceUpsertWithoutSubscriptionsInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedUpdateWithoutSubscriptionsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedCreateWithoutSubscriptionsInput>
   where?: Prisma.WorkspaceWhereInput
 }
 
-export type WorkspaceUpdateToOneWithWhereWithoutInvitationsInput = {
+export type WorkspaceUpdateToOneWithWhereWithoutSubscriptionsInput = {
   where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutInvitationsInput, Prisma.WorkspaceUncheckedUpdateWithoutInvitationsInput>
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutSubscriptionsInput, Prisma.WorkspaceUncheckedUpdateWithoutSubscriptionsInput>
 }
 
-export type WorkspaceUpdateWithoutInvitationsInput = {
+export type WorkspaceUpdateWithoutSubscriptionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
+  owner?: Prisma.UserUpdateOneRequiredWithoutWorkspacesNestedInput
 }
 
-export type WorkspaceUncheckedUpdateWithoutInvitationsInput = {
+export type WorkspaceUncheckedUpdateWithoutSubscriptionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
 }
 
-export type WorkspaceCreateWithoutAuditLogsInput = {
+export type WorkspaceCreateManyOwnerInput = {
   id?: string
   name: string
-  type?: string
-  status?: string
+  slug: string
   createdAt?: Date | string
   updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantCreateNestedManyWithoutWorkspaceInput
 }
 
-export type WorkspaceUncheckedCreateWithoutAuditLogsInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceCreateOrConnectWithoutAuditLogsInput = {
-  where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedCreateWithoutAuditLogsInput>
-}
-
-export type WorkspaceUpsertWithoutAuditLogsInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedUpdateWithoutAuditLogsInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedCreateWithoutAuditLogsInput>
-  where?: Prisma.WorkspaceWhereInput
-}
-
-export type WorkspaceUpdateToOneWithWhereWithoutAuditLogsInput = {
-  where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutAuditLogsInput, Prisma.WorkspaceUncheckedUpdateWithoutAuditLogsInput>
-}
-
-export type WorkspaceUpdateWithoutAuditLogsInput = {
+export type WorkspaceUpdateWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUpdateManyWithoutWorkspaceNestedInput
 }
 
-export type WorkspaceUncheckedUpdateWithoutAuditLogsInput = {
+export type WorkspaceUncheckedUpdateWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
-  breakGlassGrants?: Prisma.BreakGlassGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.WorkspaceWalletSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
 }
 
-export type WorkspaceCreateWithoutBreakGlassGrantsInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceUncheckedCreateWithoutBreakGlassGrantsInput = {
-  id?: string
-  name: string
-  type?: string
-  status?: string
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  members?: Prisma.WorkspaceMemberUncheckedCreateNestedManyWithoutWorkspaceInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedCreateNestedManyWithoutWorkspaceInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedCreateNestedManyWithoutWorkspaceInput
-  wallets?: Prisma.WalletUncheckedCreateNestedManyWithoutWorkspaceInput
-  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutWorkspaceInput
-}
-
-export type WorkspaceCreateOrConnectWithoutBreakGlassGrantsInput = {
-  where: Prisma.WorkspaceWhereUniqueInput
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBreakGlassGrantsInput>
-}
-
-export type WorkspaceUpsertWithoutBreakGlassGrantsInput = {
-  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedUpdateWithoutBreakGlassGrantsInput>
-  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBreakGlassGrantsInput>
-  where?: Prisma.WorkspaceWhereInput
-}
-
-export type WorkspaceUpdateToOneWithWhereWithoutBreakGlassGrantsInput = {
-  where?: Prisma.WorkspaceWhereInput
-  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBreakGlassGrantsInput, Prisma.WorkspaceUncheckedUpdateWithoutBreakGlassGrantsInput>
-}
-
-export type WorkspaceUpdateWithoutBreakGlassGrantsInput = {
+export type WorkspaceUncheckedUpdateManyWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUpdateManyWithoutWorkspaceNestedInput
-}
-
-export type WorkspaceUncheckedUpdateWithoutBreakGlassGrantsInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  members?: Prisma.WorkspaceMemberUncheckedUpdateManyWithoutWorkspaceNestedInput
-  invitations?: Prisma.WorkspaceInvitationUncheckedUpdateManyWithoutWorkspaceNestedInput
-  auditLogs?: Prisma.WorkspaceAuditLogUncheckedUpdateManyWithoutWorkspaceNestedInput
-  wallets?: Prisma.WalletUncheckedUpdateManyWithoutWorkspaceNestedInput
-  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutWorkspaceNestedInput
 }
 
 
@@ -905,21 +555,11 @@ export type WorkspaceUncheckedUpdateWithoutBreakGlassGrantsInput = {
  */
 
 export type WorkspaceCountOutputType = {
-  members: number
-  invitations: number
-  auditLogs: number
-  wallets: number
-  apiKeys: number
-  breakGlassGrants: number
+  subscriptions: number
 }
 
 export type WorkspaceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  members?: boolean | WorkspaceCountOutputTypeCountMembersArgs
-  invitations?: boolean | WorkspaceCountOutputTypeCountInvitationsArgs
-  auditLogs?: boolean | WorkspaceCountOutputTypeCountAuditLogsArgs
-  wallets?: boolean | WorkspaceCountOutputTypeCountWalletsArgs
-  apiKeys?: boolean | WorkspaceCountOutputTypeCountApiKeysArgs
-  breakGlassGrants?: boolean | WorkspaceCountOutputTypeCountBreakGlassGrantsArgs
+  subscriptions?: boolean | WorkspaceCountOutputTypeCountSubscriptionsArgs
 }
 
 /**
@@ -935,117 +575,76 @@ export type WorkspaceCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Ex
 /**
  * WorkspaceCountOutputType without action
  */
-export type WorkspaceCountOutputTypeCountMembersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.WorkspaceMemberWhereInput
-}
-
-/**
- * WorkspaceCountOutputType without action
- */
-export type WorkspaceCountOutputTypeCountInvitationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.WorkspaceInvitationWhereInput
-}
-
-/**
- * WorkspaceCountOutputType without action
- */
-export type WorkspaceCountOutputTypeCountAuditLogsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.WorkspaceAuditLogWhereInput
-}
-
-/**
- * WorkspaceCountOutputType without action
- */
-export type WorkspaceCountOutputTypeCountWalletsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.WalletWhereInput
-}
-
-/**
- * WorkspaceCountOutputType without action
- */
-export type WorkspaceCountOutputTypeCountApiKeysArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.ApiKeyWhereInput
-}
-
-/**
- * WorkspaceCountOutputType without action
- */
-export type WorkspaceCountOutputTypeCountBreakGlassGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.BreakGlassGrantWhereInput
+export type WorkspaceCountOutputTypeCountSubscriptionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.WorkspaceWalletSubscriptionWhereInput
 }
 
 
 export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
-  type?: boolean
-  status?: boolean
+  slug?: boolean
+  ownerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  members?: boolean | Prisma.Workspace$membersArgs<ExtArgs>
-  invitations?: boolean | Prisma.Workspace$invitationsArgs<ExtArgs>
-  auditLogs?: boolean | Prisma.Workspace$auditLogsArgs<ExtArgs>
-  wallets?: boolean | Prisma.Workspace$walletsArgs<ExtArgs>
-  apiKeys?: boolean | Prisma.Workspace$apiKeysArgs<ExtArgs>
-  breakGlassGrants?: boolean | Prisma.Workspace$breakGlassGrantsArgs<ExtArgs>
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  subscriptions?: boolean | Prisma.Workspace$subscriptionsArgs<ExtArgs>
   _count?: boolean | Prisma.WorkspaceCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
-  type?: boolean
-  status?: boolean
+  slug?: boolean
+  ownerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
-  type?: boolean
-  status?: boolean
+  slug?: boolean
+  ownerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectScalar = {
   id?: boolean
   name?: boolean
-  type?: boolean
-  status?: boolean
+  slug?: boolean
+  ownerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "type" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["workspace"]>
+export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "ownerId" | "createdAt" | "updatedAt", ExtArgs["result"]["workspace"]>
 export type WorkspaceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  members?: boolean | Prisma.Workspace$membersArgs<ExtArgs>
-  invitations?: boolean | Prisma.Workspace$invitationsArgs<ExtArgs>
-  auditLogs?: boolean | Prisma.Workspace$auditLogsArgs<ExtArgs>
-  wallets?: boolean | Prisma.Workspace$walletsArgs<ExtArgs>
-  apiKeys?: boolean | Prisma.Workspace$apiKeysArgs<ExtArgs>
-  breakGlassGrants?: boolean | Prisma.Workspace$breakGlassGrantsArgs<ExtArgs>
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  subscriptions?: boolean | Prisma.Workspace$subscriptionsArgs<ExtArgs>
   _count?: boolean | Prisma.WorkspaceCountOutputTypeDefaultArgs<ExtArgs>
 }
-export type WorkspaceIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
-export type WorkspaceIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type WorkspaceIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+}
+export type WorkspaceIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+}
 
 export type $WorkspacePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Workspace"
   objects: {
-    members: Prisma.$WorkspaceMemberPayload<ExtArgs>[]
-    invitations: Prisma.$WorkspaceInvitationPayload<ExtArgs>[]
-    auditLogs: Prisma.$WorkspaceAuditLogPayload<ExtArgs>[]
-    wallets: Prisma.$WalletPayload<ExtArgs>[]
-    apiKeys: Prisma.$ApiKeyPayload<ExtArgs>[]
-    breakGlassGrants: Prisma.$BreakGlassGrantPayload<ExtArgs>[]
+    owner: Prisma.$UserPayload<ExtArgs>
+    subscriptions: Prisma.$WorkspaceWalletSubscriptionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string
-    type: string
-    status: string
+    slug: string
+    ownerId: string
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["workspace"]>
@@ -1442,12 +1041,8 @@ readonly fields: WorkspaceFieldRefs;
  */
 export interface Prisma__WorkspaceClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  members<T extends Prisma.Workspace$membersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$membersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspaceMemberPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  invitations<T extends Prisma.Workspace$invitationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$invitationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspaceInvitationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  auditLogs<T extends Prisma.Workspace$auditLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$auditLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspaceAuditLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  wallets<T extends Prisma.Workspace$walletsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$walletsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WalletPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  apiKeys<T extends Prisma.Workspace$apiKeysArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$apiKeysArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ApiKeyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  breakGlassGrants<T extends Prisma.Workspace$breakGlassGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$breakGlassGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BreakGlassGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  owner<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  subscriptions<T extends Prisma.Workspace$subscriptionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$subscriptionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspaceWalletSubscriptionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1479,8 +1074,8 @@ export interface Prisma__WorkspaceClient<T, Null = never, ExtArgs extends runtim
 export interface WorkspaceFieldRefs {
   readonly id: Prisma.FieldRef<"Workspace", 'String'>
   readonly name: Prisma.FieldRef<"Workspace", 'String'>
-  readonly type: Prisma.FieldRef<"Workspace", 'String'>
-  readonly status: Prisma.FieldRef<"Workspace", 'String'>
+  readonly slug: Prisma.FieldRef<"Workspace", 'String'>
+  readonly ownerId: Prisma.FieldRef<"Workspace", 'String'>
   readonly createdAt: Prisma.FieldRef<"Workspace", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Workspace", 'DateTime'>
 }
@@ -1737,6 +1332,10 @@ export type WorkspaceCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Exten
    */
   data: Prisma.WorkspaceCreateManyInput | Prisma.WorkspaceCreateManyInput[]
   skipDuplicates?: boolean
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.WorkspaceIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1807,6 +1406,10 @@ export type WorkspaceUpdateManyAndReturnArgs<ExtArgs extends runtime.Types.Exten
    * Limit how many Workspaces to update.
    */
   limit?: number
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.WorkspaceIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1876,147 +1479,27 @@ export type WorkspaceDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Int
 }
 
 /**
- * Workspace.members
+ * Workspace.subscriptions
  */
-export type Workspace$membersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type Workspace$subscriptionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
-   * Select specific fields to fetch from the WorkspaceMember
+   * Select specific fields to fetch from the WorkspaceWalletSubscription
    */
-  select?: Prisma.WorkspaceMemberSelect<ExtArgs> | null
+  select?: Prisma.WorkspaceWalletSubscriptionSelect<ExtArgs> | null
   /**
-   * Omit specific fields from the WorkspaceMember
+   * Omit specific fields from the WorkspaceWalletSubscription
    */
-  omit?: Prisma.WorkspaceMemberOmit<ExtArgs> | null
+  omit?: Prisma.WorkspaceWalletSubscriptionOmit<ExtArgs> | null
   /**
    * Choose, which related nodes to fetch as well
    */
-  include?: Prisma.WorkspaceMemberInclude<ExtArgs> | null
-  where?: Prisma.WorkspaceMemberWhereInput
-  orderBy?: Prisma.WorkspaceMemberOrderByWithRelationInput | Prisma.WorkspaceMemberOrderByWithRelationInput[]
-  cursor?: Prisma.WorkspaceMemberWhereUniqueInput
+  include?: Prisma.WorkspaceWalletSubscriptionInclude<ExtArgs> | null
+  where?: Prisma.WorkspaceWalletSubscriptionWhereInput
+  orderBy?: Prisma.WorkspaceWalletSubscriptionOrderByWithRelationInput | Prisma.WorkspaceWalletSubscriptionOrderByWithRelationInput[]
+  cursor?: Prisma.WorkspaceWalletSubscriptionWhereUniqueInput
   take?: number
   skip?: number
-  distinct?: Prisma.WorkspaceMemberScalarFieldEnum | Prisma.WorkspaceMemberScalarFieldEnum[]
-}
-
-/**
- * Workspace.invitations
- */
-export type Workspace$invitationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the WorkspaceInvitation
-   */
-  select?: Prisma.WorkspaceInvitationSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the WorkspaceInvitation
-   */
-  omit?: Prisma.WorkspaceInvitationOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.WorkspaceInvitationInclude<ExtArgs> | null
-  where?: Prisma.WorkspaceInvitationWhereInput
-  orderBy?: Prisma.WorkspaceInvitationOrderByWithRelationInput | Prisma.WorkspaceInvitationOrderByWithRelationInput[]
-  cursor?: Prisma.WorkspaceInvitationWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.WorkspaceInvitationScalarFieldEnum | Prisma.WorkspaceInvitationScalarFieldEnum[]
-}
-
-/**
- * Workspace.auditLogs
- */
-export type Workspace$auditLogsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the WorkspaceAuditLog
-   */
-  select?: Prisma.WorkspaceAuditLogSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the WorkspaceAuditLog
-   */
-  omit?: Prisma.WorkspaceAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.WorkspaceAuditLogInclude<ExtArgs> | null
-  where?: Prisma.WorkspaceAuditLogWhereInput
-  orderBy?: Prisma.WorkspaceAuditLogOrderByWithRelationInput | Prisma.WorkspaceAuditLogOrderByWithRelationInput[]
-  cursor?: Prisma.WorkspaceAuditLogWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.WorkspaceAuditLogScalarFieldEnum | Prisma.WorkspaceAuditLogScalarFieldEnum[]
-}
-
-/**
- * Workspace.wallets
- */
-export type Workspace$walletsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the Wallet
-   */
-  select?: Prisma.WalletSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the Wallet
-   */
-  omit?: Prisma.WalletOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.WalletInclude<ExtArgs> | null
-  where?: Prisma.WalletWhereInput
-  orderBy?: Prisma.WalletOrderByWithRelationInput | Prisma.WalletOrderByWithRelationInput[]
-  cursor?: Prisma.WalletWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.WalletScalarFieldEnum | Prisma.WalletScalarFieldEnum[]
-}
-
-/**
- * Workspace.apiKeys
- */
-export type Workspace$apiKeysArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the ApiKey
-   */
-  select?: Prisma.ApiKeySelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the ApiKey
-   */
-  omit?: Prisma.ApiKeyOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.ApiKeyInclude<ExtArgs> | null
-  where?: Prisma.ApiKeyWhereInput
-  orderBy?: Prisma.ApiKeyOrderByWithRelationInput | Prisma.ApiKeyOrderByWithRelationInput[]
-  cursor?: Prisma.ApiKeyWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.ApiKeyScalarFieldEnum | Prisma.ApiKeyScalarFieldEnum[]
-}
-
-/**
- * Workspace.breakGlassGrants
- */
-export type Workspace$breakGlassGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the BreakGlassGrant
-   */
-  select?: Prisma.BreakGlassGrantSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the BreakGlassGrant
-   */
-  omit?: Prisma.BreakGlassGrantOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.BreakGlassGrantInclude<ExtArgs> | null
-  where?: Prisma.BreakGlassGrantWhereInput
-  orderBy?: Prisma.BreakGlassGrantOrderByWithRelationInput | Prisma.BreakGlassGrantOrderByWithRelationInput[]
-  cursor?: Prisma.BreakGlassGrantWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.BreakGlassGrantScalarFieldEnum | Prisma.BreakGlassGrantScalarFieldEnum[]
+  distinct?: Prisma.WorkspaceWalletSubscriptionScalarFieldEnum | Prisma.WorkspaceWalletSubscriptionScalarFieldEnum[]
 }
 
 /**

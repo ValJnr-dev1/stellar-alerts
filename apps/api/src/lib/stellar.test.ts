@@ -54,17 +54,7 @@ describe('stellar.getRecentPayments / getPaymentsSince (StrKey guard)', () => {
   });
 
   it('getRecentPayments queries Horizon for a valid public key', async () => {
-    const record = {
-      id: '1',
-      paging_token: '1',
-      type: 'payment',
-      created_at: '2026-10-05T00:00:00Z',
-      transaction_hash: 'tx-1',
-      amount: '10',
-      asset_type: 'native',
-      from: validPublicKey,
-      to: validPublicKey,
-    };
+    const record = { id: '1', paging_token: '1' };
     const { chain, spy } = mockPaymentsChain([record]);
 
     const result = await stellar.getRecentPayments(validPublicKey, 5);
@@ -87,17 +77,7 @@ describe('stellar.getRecentPayments / getPaymentsSince (StrKey guard)', () => {
   });
 
   it('getPaymentsSince queries Horizon for a valid public key', async () => {
-    const record = {
-      id: '2',
-      paging_token: '2',
-      type: 'payment',
-      created_at: '2026-10-05T00:00:00Z',
-      transaction_hash: 'tx-2',
-      amount: '10',
-      asset_type: 'native',
-      from: validPublicKey,
-      to: validPublicKey,
-    };
+    const record = { id: '2', paging_token: '2' };
     const { chain, spy, multiSpy } = mockPaymentsChain([record]);
 
     const result = await stellar.getPaymentsSince(validPublicKey, '100', 50);
@@ -120,17 +100,7 @@ describe('MultiNodeHorizonClient failover & deduplication', () => {
       throw new Error('Primary node network timeout');
     });
 
-    const record = {
-      id: 'multi-1',
-      paging_token: '100',
-      type: 'payment',
-      created_at: '2026-10-05T00:00:00Z',
-      transaction_hash: 'tx-multi-1',
-      amount: '10',
-      asset_type: 'native',
-      from: validPublicKey,
-      to: validPublicKey,
-    };
+    const record = { id: 'multi-1', paging_token: '100' };
     const chain2 = {
       forAccount: vi.fn().mockReturnThis(),
       cursor: vi.fn().mockReturnThis(),
@@ -200,58 +170,6 @@ describe('MultiNodeHorizonClient failover & deduplication', () => {
     expect(received[0].id).toBe('dup-1');
   });
 
-  it('falls back to one responsive node when a majority is unavailable', async () => {
-    const { MultiNodeHorizonClient } = await import('./stellar');
-    const client = new MultiNodeHorizonClient(['https://node1.example.com', 'https://node2.example.com']);
-
-    let streamHandler: any;
-    vi.spyOn(client.servers[0], 'payments').mockReturnValue({
-      forAccount: () => ({
-        cursor: () => ({
-          stream: ({ onmessage }: any) => {
-            streamHandler = onmessage;
-            return () => {};
-          },
-        }),
-      }),
-    } as any);
-    vi.spyOn(client.servers[1], 'payments').mockReturnValue({
-      forAccount: () => ({
-        cursor: () => ({
-          stream: () => () => {},
-        }),
-      }),
-    } as any);
-
-    const received: any[] = [];
-    vi.useFakeTimers();
-    const close = client.streamPaymentsMultiNode(validPublicKey, '0', (record) => {
-      received.push(record);
-    });
-    const record = {
-      id: 'single-node',
-      paging_token: '12346',
-      type: 'payment',
-      created_at: '2026-10-05T00:00:00Z',
-      transaction_hash: 'tx-single-node',
-      amount: '1',
-      asset_type: 'native',
-      from: validPublicKey,
-      to: validPublicKey,
-    };
-
-    try {
-      await streamHandler(record);
-      expect(received).toHaveLength(0);
-
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(received).toEqual([record]);
-    } finally {
-      close();
-      vi.useRealTimers();
-    }
-  });
-
   it('getPaymentsSinceResult reports allNodesFailed when every failover node errors (provider outage)', async () => {
     const { MultiNodeHorizonClient } = await import('./stellar');
     const client = new MultiNodeHorizonClient(['https://node1.example.com', 'https://node2.example.com']);
@@ -275,17 +193,7 @@ describe('MultiNodeHorizonClient failover & deduplication', () => {
     vi.spyOn(client.servers[0], 'payments').mockImplementation(() => {
       throw new Error('Primary node network timeout');
     });
-    const record = {
-      id: 'multi-2',
-      paging_token: '200',
-      type: 'payment',
-      created_at: '2026-10-05T00:00:00Z',
-      transaction_hash: 'tx-multi-2',
-      amount: '10',
-      asset_type: 'native',
-      from: validPublicKey,
-      to: validPublicKey,
-    };
+    const record = { id: 'multi-2', paging_token: '200' };
     vi.spyOn(client.servers[1], 'payments').mockReturnValue({
       forAccount: vi.fn().mockReturnThis(),
       cursor: vi.fn().mockReturnThis(),

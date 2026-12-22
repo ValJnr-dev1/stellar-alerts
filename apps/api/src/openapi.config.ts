@@ -21,10 +21,6 @@ import {
   simulationIdSchema,
   listSimulationsQuerySchema,
 } from './modules/simulation/simulation.schema';
-import {
-  deliveryActivityIdParamsSchema,
-  listDeliveryActivityQuerySchema,
-} from './modules/notifications/delivery-activity.schema';
 
 /**
  * The one envelope shape every thrown AppError (lib/errors.ts) is
@@ -40,29 +36,6 @@ const errorResponseSchema = z.object({
     details: z.unknown().optional().describe('Optional structured detail, e.g. field-level validation errors.'),
     requestId: z.string().describe('Correlation id — also returned as the x-request-id response header.'),
   }),
-});
-
-const alertRuleDecisionTraceSchema = z.object({
-  id: z.string(),
-  ruleId: z.string(),
-  paymentId: z.string(),
-  txHash: z.string(),
-  ruleVersion: z.number().int().positive(),
-  matched: z.boolean(),
-  reasonCodes: z.array(z.enum([
-    'MATCHED',
-    'RULE_DISABLED',
-    'UNSUPPORTED_EVENT',
-    'WALLET_MISMATCH',
-    'ASSET_MISMATCH',
-    'MIN_AMOUNT_NOT_MET',
-    'MAX_AMOUNT_NOT_MET',
-    'MEMO_MISMATCH',
-    'CONDITION_MISMATCH',
-    'MALFORMED_CONDITION',
-  ])),
-  evaluatedAt: z.string().datetime(),
-  createdAt: z.string().datetime(),
 });
 
 /**
@@ -98,9 +71,6 @@ export const openApiComponentSchemas = {
   AnalyzeSimulationInput: z.toJSONSchema(analyzeSimulationSchema),
   SimulationIdParams: z.toJSONSchema(simulationIdSchema),
   ListSimulationsQuery: z.toJSONSchema(listSimulationsQuerySchema),
-  DeliveryActivityIdParams: z.toJSONSchema(deliveryActivityIdParamsSchema),
-  AlertRuleDecisionTrace: z.toJSONSchema(alertRuleDecisionTraceSchema),
-  ListDeliveryActivityQuery: z.toJSONSchema(listDeliveryActivityQuerySchema),
 };
 
 export const openApiOptions = {
@@ -116,7 +86,6 @@ export const openApiOptions = {
       { name: 'wallets', description: 'Watched Stellar wallet management' },
       { name: 'payments', description: 'Incoming payment history and summaries' },
       { name: 'webhooks', description: 'Custom webhook alert endpoint management' },
-      { name: 'notifications', description: 'Notification preferences and workspace-scoped delivery activity history' },
       { name: 'dead-letters', description: 'Inspection, replay and suppression of failed notification deliveries' },
       { name: 'webhook-sandbox', description: 'Sandbox replay of dead letters against a mock webhook receiver with response inspection' },
       { name: 'exports', description: 'Asynchronous CSV/PDF export jobs with progress and signed downloads' },

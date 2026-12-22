@@ -9,10 +9,6 @@ import {
 } from '../../utils/pagination';
 import { withSummaryCache } from '../../lib/summaryCache';
 import { simulateTransaction, SorobanFeeEstimate } from '../../lib/soroban';
-import {
-  FederatedPaymentQueryService,
-  federatedPaymentQueryService,
-} from './federated-query.service';
 
 export type PaymentSortField = 'receivedAt' | 'amount' | 'asset';
 export type SortOrder = 'asc' | 'desc';
@@ -28,19 +24,9 @@ export interface GetPaymentsFilters {
   sortOrder?: SortOrder;
   /** Opaque cursor returned by a previous page's `pagination.nextCursor`. */
   cursor?: string;
-  /**
-   * When true (and a date range is supplied), the query is served through the
-   * federated hot-PostgreSQL + cold-Parquet layer (#1184). Defaults to false
-   * for direct service callers so legacy hot-only queries stay unchanged.
-   */
-  includeArchived?: boolean;
-  /** Optional tenant workspace scope, enforced on both hot and cold reads. */
-  workspaceId?: string;
 }
 
 export class PaymentsService {
-  constructor(private readonly federated: FederatedPaymentQueryService = federatedPaymentQueryService) {}
-
   /**
    * Returns a cursor-paginated page of payments for a user.
    *
@@ -58,26 +44,12 @@ export class PaymentsService {
     limit: number = 20,
     filters: GetPaymentsFilters = {},
   ) {
-    // Federated path (#1184): date-range queries that opt in are routed through
-    // the hot/cold federation layer, which itself sends hot-only windows
-    // straight to PostgreSQL with zero cold-tier work.
-    if (filters.includeArchived && (filters.dateFrom || filters.dateTo)) {
-      return this.federated.query(
-        { userId, workspaceId: filters.workspaceId },
-        walletId,
-        limit,
-        filters,
-      );
-    }
-
     // Authorization is always enforced here, never left to the caller: a
     // walletId filter is combined with wallet.userId so a request can never
     // read another user's payments by guessing a walletId.
-    const walletScope: any = { userId };
-    if (filters.workspaceId) walletScope.workspaceId = filters.workspaceId;
     const where: any = walletId
-      ? { walletId, wallet: walletScope }
-      : { wallet: walletScope };
+      ? { walletId, wallet: { userId } }
+      : { wallet: { userId } };
 
     if (filters.asset) {
       where.asset = filters.asset;
@@ -150,25 +122,6 @@ export class PaymentsService {
       pagination: { limit, nextCursor, hasNextPage },
     };
   }
-
-  /**
-   * Explicit federated entry point for exports and multi-year audit queries.
-   * Routes hot-only windows to PostgreSQL and splits cross-boundary ranges
-   * across PostgreSQL + S3 Parquet partitions (#1184).
-   */
-  async getFederatedPayments(
-    userId: string,
-    walletId: string | undefined,
-    limit: number,
-    filters: GetPaymentsFilters = {},
-  ) {
-    return this.federated.query(
-      { userId, workspaceId: filters.workspaceId },
-      walletId,
-      limit,
-      filters,
-    );
-  }
   
   async getPaymentsSummary(userId: string, walletId?: string, fiatCurrency?: string) {
     const { value } = await withSummaryCache({
@@ -195,24 +148,19 @@ export class PaymentsService {
           _count: { id: true },
         });
 
-        const totalReceived = Number(result._sum.amount || 0);
-        const paymentCount = result._count.id || 0;
-
+        const totalReceived = Number(result._sum.amount ?? 0);
+        const paymentCount = result._count.id ?? 0;
         const summary: {
           totalReceived: number;
           totalVolumeXLM: number;
-          paymentCount: number;
           totalPayments: number;
-          fiatConversion?: {
-            currency: string;
-            convertedTotal: number;
-            exchangeRate: number;
-          };
+          paymentCount: number;
+          fiatConversion?: { currency: string; convertedTotal: number; exchangeRate: number };
         } = {
           totalReceived,
           totalVolumeXLM: totalReceived,
-          paymentCount,
           totalPayments: paymentCount,
+          paymentCount,
         };
 
         if (fiatCurrency && isSupportedFiatCurrency(fiatCurrency)) {
@@ -264,7 +212,6 @@ export class PaymentsService {
    * Cross-Ledger Settlement Analytics aggregator combining Stellar Classic and Soroban streams.
    * Calculates combined daily volume, transaction count, and average payment size.
    */
-  // PR placeholder for issue #553 – cross‑ledger analytics
   async getCrossLedgerAnalytics(userId?: string, walletId?: string) {
     if (process.env.LOG_LEVEL === 'debug') {
       console.debug(

@@ -1,4 +1,4 @@
-import { enqueuePaymentAlertStrict, type AlertJobData } from '../lib/queue';
+import { enqueuePaymentAlert, type AlertJobData } from '../lib/queue';
 import { prisma } from '../lib/prisma';
 import { redis } from '../lib/redis';
 import { createLogger } from '../lib/logger';
@@ -15,63 +15,35 @@ function nextAttempt(attempts: number): Date {
   return new Date(Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(attempts, 6)));
 }
 
-type ClaimedOutboxRow = {
-    id: string;
-    eventType: string;
-    payload: unknown;
-    attempts: number;
-};
-
-/**
- * Claim due rows in one statement. `FOR UPDATE SKIP LOCKED` lets several relay
- * replicas run at once: a row another replica has locked is skipped, so no
- * row is claimed twice, and no replica blocks waiting for another.
- */
-async function claimBatch(): Promise<ClaimedOutboxRow[]> {
+async function claimBatch() {
   const staleBefore = new Date(Date.now() - LOCK_TIMEOUT_MS);
   await prisma.outboxEvent.updateMany({
     where: { status: 'processing', lockedAt: { lt: staleBefore } },
     data: { status: 'pending', lockedAt: null },
   });
 
-  return prisma.$queryRaw<ClaimedOutboxRow[]>`
-    UPDATE "OutboxEvent"
-       SET status = 'processing',
-           "lockedAt" = now(),
-           attempts = attempts + 1,
-           "updatedAt" = now()
-     WHERE id IN (
-       SELECT id FROM "OutboxEvent"
-        WHERE status = 'pending' AND "availableAt" <= now()
-        ORDER BY "createdAt" ASC
-        LIMIT ${BATCH_SIZE}
-        FOR UPDATE SKIP LOCKED
-     )
-    RETURNING id, "eventType", payload, attempts`;
+  const candidates = await prisma.outboxEvent.findMany({
+    where: { status: 'pending', availableAt: { lte: new Date() } },
+    orderBy: { createdAt: 'asc' },
+    take: BATCH_SIZE,
+  });
+
+  const claimed = [];
+  for (const candidate of candidates) {
+    const result = await prisma.outboxEvent.updateMany({
+      where: { id: candidate.id, status: 'pending' },
+      data: { status: 'processing', lockedAt: new Date(), attempts: { increment: 1 } },
+    });
+    if (result.count === 1) claimed.push(candidate);
+  }
+  return claimed;
 }
 
 async function relayEvent(event: { id: string; eventType: string; payload: unknown }) {
   const payload = { ...(event.payload as OutboxPayload), eventId: event.id };
 
   if (event.eventType === 'payment.alert') {
-    await enqueuePaymentAlertStrict(payload);
-  } else if (event.eventType === 'settlement.realtime') {
-    const alert = event.payload as OutboxPayload;
-    const settlement = alert.settlement;
-    if (!settlement) throw new Error('Settlement event is missing settlement details');
-    await enqueuePaymentAlertStrict({ ...alert, settlementEventId: event.id });
-    const members = await prisma.workspaceMember.findMany({
-      where: {
-        workspaceId: settlement.workspaceId, status: 'active', workspace: { status: 'active' },
-        experiences: { some: { experience: settlement.type === 'invoice.paid' ? 'freelancer' : 'merchant' } },
-      },
-      select: { userId: true },
-    });
-    await Promise.all(members.map(({ userId }) => redis.publish(PAYMENT_CHANNEL, JSON.stringify({
-      userId, type: 'payment',
-      payload: { ...alert, ...settlement, eventId: event.id },
-      timestamp: new Date().toISOString(),
-    }))));
+    await enqueuePaymentAlert(payload);
   } else if (event.eventType === 'payment.realtime') {
     await redis.publish(PAYMENT_CHANNEL, JSON.stringify({
       type: 'payment',
@@ -110,21 +82,9 @@ export async function relayOutboxBatch(): Promise<number> {
   return events.length;
 }
 
-export function runOutboxRelay(): () => void {
-  let running = false;
-  const poll = async () => {
-    if (running) return;
-    running = true;
-    try {
-      await relayOutboxBatch();
-    } catch (error) {
-      log.error({ err: error }, 'Outbox relay poll failed');
-    } finally {
-      running = false;
-    }
-  };
-  void poll();
-  const timer = setInterval(() => void poll(), RELAY_INTERVAL_MS);
+export function runOutboxRelay(): void {
+  const poll = () => relayOutboxBatch().catch((error) => log.error({ err: error }, 'Outbox relay poll failed'));
+  poll();
+  setInterval(poll, RELAY_INTERVAL_MS);
   log.info({ intervalMs: RELAY_INTERVAL_MS }, 'Durable outbox relay started');
-  return () => clearInterval(timer);
 }

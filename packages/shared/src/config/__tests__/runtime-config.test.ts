@@ -16,8 +16,8 @@ describe('Validated Runtime Configuration (#302)', () => {
     it('validates API environment schema with correct defaults', () => {
       const validApi = {
         DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/stellar_alerts',
-        TELEGRAM_BOT_TOKEN: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11',
-        JWT_SECRET: 'super-secret-jwt-key-minimum-16-chars',
+        TELEGRAM_BOT_TOKEN: '123456:fixture',
+        JWT_SECRET: 'test-super-secret-jwt-key-minimum-16-chars',
         REDIS_URL: 'redis://localhost:6379',
         MASTER_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef',
       };
@@ -81,7 +81,7 @@ describe('Validated Runtime Configuration (#302)', () => {
         PORT: 3001,
         NODE_ENV: 'production',
         JWT_SECRET: 'my-super-secret-jwt-token-string',
-        TELEGRAM_BOT_TOKEN: '1234567890:AAH-tokentest',
+         TELEGRAM_BOT_TOKEN: '1234567890:fixture',
         MASTER_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef',
         DATABASE_URL: 'postgresql://app_user:secret_password@db.prod.internal:5432/stellar_alerts',
         PUBLIC_INFO: 'visible-string',
@@ -111,7 +111,7 @@ describe('Validated Runtime Configuration (#302)', () => {
         {
           PORT: 3001,
           DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/stellar_alerts',
-          JWT_SECRET: 'my-secret-jwt-key-12345',
+           JWT_SECRET: 'test-my-secret-jwt-key-12345',
         },
         logMock,
       );
@@ -128,8 +128,8 @@ describe('Validated Runtime Configuration (#302)', () => {
       const prodEnv = {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://prod_user:p4ssw0rd!@db.internal:5432/stellar_alerts',
-        TELEGRAM_BOT_TOKEN: 'bot-token-real-telegram-99887766',
-        JWT_SECRET: 'production-quality-secure-jwt-secret-string-at-least-32-bytes',
+         TELEGRAM_BOT_TOKEN: 'test-bot-token-real-telegram-99887766',
+         JWT_SECRET: 'test-production-quality-secure-jwt-secret-string-at-least-32-bytes',
         REDIS_URL: 'redis://redis.internal:6379',
         MASTER_ENCRYPTION_KEY: 'fedcba9876543210fedcba9876543210',
       };
@@ -143,7 +143,7 @@ describe('Validated Runtime Configuration (#302)', () => {
       const prodEnvWithDummySecret = {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://prod_user:pass@db.internal:5432/stellar_alerts',
-        TELEGRAM_BOT_TOKEN: 'real-bot-token-12345',
+         TELEGRAM_BOT_TOKEN: 'test-real-bot-token-12345',
         JWT_SECRET: 'dummy-jwt-secret-key-12345', // Insecure placeholder!
         REDIS_URL: 'redis://redis.internal:6379',
         MASTER_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef', // Insecure placeholder!
