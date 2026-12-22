@@ -185,6 +185,42 @@ export class AlertRulesController {
       rule: rule ?? null,
     });
   }
+
+  async getDecisionTraces(request: FastifyRequest, reply: FastifyReply) {
+    if (!request.user) throw new AuthenticationError('User not authenticated');
+    if (!request.workspaceContext) throw new AuthenticationError('Workspace context required');
+
+    const { id } = request.params as { id: string };
+    const rule = await alertRuleRepository.findRuleById(id, request.user.id);
+    if (!rule) throw new NotFoundError('Alert rule not found');
+
+    const query = request.query as { cursor?: string; limit?: string };
+    const limit = query.limit === undefined ? 20 : Number(query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new ValidationError('limit must be an integer between 1 and 100');
+    }
+
+    const retentionDaysRaw = process.env.ALERT_RULE_TRACE_RETENTION_DAYS;
+    const retentionDays = retentionDaysRaw === undefined ? 30 : Number(retentionDaysRaw);
+    if (Number.isFinite(retentionDays)) {
+      await alertRuleRepository.cleanupDecisionTraces(retentionDays);
+    }
+
+    const page = await alertRuleRepository.findDecisionTraces(
+      id,
+      { userId: request.user.id, workspaceId: request.workspaceContext.workspaceId },
+      { cursor: query.cursor, limit },
+    );
+    return reply.send({
+      success: true,
+      items: page.items,
+      pagination: {
+        limit,
+        nextCursor: page.nextCursor,
+        hasNextPage: page.hasNextPage,
+      },
+    });
+  }
 }
 
 export const alertRulesController = new AlertRulesController();

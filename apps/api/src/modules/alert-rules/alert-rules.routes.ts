@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { alertRulesController } from './alert-rules.controller';
 import { rulesController } from '../rules/rules.controller';
 import { authenticate, requireScopes } from '../../middleware/rbac.middleware';
+import { resolveWorkspaceContext, requireWorkspacePermission } from '../../middleware/workspace-auth.middleware';
 
 export async function alertRulesRoutes(app: FastifyInstance) {
   app.get(
@@ -56,5 +57,11 @@ export async function alertRulesRoutes(app: FastifyInstance) {
     '/alert-rules/migrate-legacy',
     { preHandler: [authenticate, requireScopes('alerts:write')] },
     alertRulesController.migrateLegacy.bind(alertRulesController)
+  );
+
+  app.get(
+    '/alert-rules/:id/traces',
+    { preHandler: [authenticate, resolveWorkspaceContext, requireWorkspacePermission('rules:read')] },
+    alertRulesController.getDecisionTraces.bind(alertRulesController)
   );
 }

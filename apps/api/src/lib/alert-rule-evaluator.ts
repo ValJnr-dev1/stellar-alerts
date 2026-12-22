@@ -173,6 +173,31 @@ export interface AlertRuleEvaluationResult {
   matchedRuleIds: string[];
   /** True if a notification job was newly enqueued for this event. */
   enqueued: boolean;
+  /** Deterministic per-rule explanations for diagnostics. */
+  traces: AlertRuleDecisionTrace[];
+}
+
+export type AlertRuleTraceReasonCode =
+  | 'MATCHED'
+  | 'RULE_DISABLED'
+  | 'UNSUPPORTED_EVENT'
+  | 'WALLET_MISMATCH'
+  | 'ASSET_MISMATCH'
+  | 'MIN_AMOUNT_NOT_MET'
+  | 'MAX_AMOUNT_NOT_MET'
+  | 'MEMO_MISMATCH'
+  | 'CONDITION_MISMATCH'
+  | 'MALFORMED_CONDITION';
+
+export interface AlertRuleDecisionTrace {
+  ruleId: string;
+  ruleVersion: number;
+  paymentId: string;
+  txHash: string;
+  walletId: string;
+  matched: boolean;
+  reasonCodes: AlertRuleTraceReasonCode[];
+  evaluatedAt: string;
 }
 
 export interface AlertRuleEvaluatorDeps {
@@ -184,6 +209,60 @@ export interface AlertRuleEvaluatorDeps {
   recordDispatch: (paymentId: string, matchedRuleIds: string[]) => Promise<void>;
   /** Enqueues exactly one notification job for the matched event. */
   enqueueAlert: (event: NormalizedPaymentEvent) => Promise<unknown>;
+  /** Persists one bounded diagnostic trace per evaluated rule. Collection failures must be isolated. */
+  recordTrace?: (trace: AlertRuleDecisionTrace) => Promise<void>;
+  /** Optional workspace id for traces and workspace-scoped authorization. */
+  workspaceId?: string;
+}
+
+export function explainAlertRule(
+  rule: AlertRuleRecord | CompiledAlertRule,
+  event: NormalizedPaymentEvent,
+): AlertRuleDecisionTrace {
+  const reasonCodes: AlertRuleTraceReasonCode[] = [];
+  const invalidAmount = Number.isNaN(Number(event.amount));
+
+  if (!event.paymentId || !event.txHash || !event.walletId || invalidAmount) {
+    reasonCodes.push('UNSUPPORTED_EVENT');
+  }
+  if (!rule.isActive) reasonCodes.push('RULE_DISABLED');
+  if (!ruleAppliesToWallet(rule, event.walletId)) reasonCodes.push('WALLET_MISMATCH');
+  if (!ruleAppliesToAsset(rule, event.asset)) reasonCodes.push('ASSET_MISMATCH');
+  if (!meetsMinimumAmount(rule, event.amount)) reasonCodes.push('MIN_AMOUNT_NOT_MET');
+  if (!meetsMaximumAmount(rule, event.amount)) reasonCodes.push('MAX_AMOUNT_NOT_MET');
+  if (!ruleAppliesToMemo(rule, event.memo)) reasonCodes.push('MEMO_MISMATCH');
+
+  if (rule.conditions) {
+    try {
+      const context: PaymentContext = {
+        amount: event.amount,
+        asset: event.asset,
+        fromAddress: event.fromAddress,
+        memo: event.memo ?? null,
+      };
+      const compiledRule = rule as CompiledAlertRule;
+      const conditionMatched = compiledRule.compiledCondition
+        ? ruleCompiler.evaluate(compiledRule.compiledCondition, context)
+        : evaluateRuleGroup(rule.conditions, context);
+      if (!conditionMatched) reasonCodes.push('CONDITION_MISMATCH');
+    } catch {
+      reasonCodes.push('MALFORMED_CONDITION');
+    }
+  }
+
+  const matched = reasonCodes.length === 0;
+  if (matched) reasonCodes.push('MATCHED');
+
+  return {
+    ruleId: rule.id,
+    ruleVersion: rule.version ?? 1,
+    paymentId: event.paymentId,
+    txHash: event.txHash,
+    walletId: event.walletId,
+    matched,
+    reasonCodes,
+    evaluatedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -198,19 +277,34 @@ export async function evaluateAndDispatch(
 ): Promise<AlertRuleEvaluationResult> {
   const rules = await deps.findRules(event.userId);
   const matched = evaluateAlertRules(rules, event);
+  const traces = rules.map((rule) => explainAlertRule(rule, event));
+
+  if (deps.recordTrace) {
+    await Promise.allSettled(traces.map(async (trace) => {
+      try {
+        await deps.recordTrace!(trace);
+      } catch (error) {
+        console.error('[AlertRuleEvaluator] Decision trace collection failed', {
+          ruleId: trace.ruleId,
+          paymentId: trace.paymentId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }));
+  }
 
   if (matched.length === 0) {
-    return { matchedRuleIds: [], enqueued: false };
+    return { matchedRuleIds: [], enqueued: false, traces };
   }
 
   const matchedRuleIds = matched.map((rule) => rule.id);
 
   if (await deps.hasDispatched(event.paymentId)) {
-    return { matchedRuleIds: matchedRuleIds, enqueued: false };
+    return { matchedRuleIds: matchedRuleIds, enqueued: false, traces };
   }
 
   await deps.recordDispatch(event.paymentId, matchedRuleIds);
   await deps.enqueueAlert(event);
 
-  return { matchedRuleIds: matchedRuleIds, enqueued: true };
+  return { matchedRuleIds: matchedRuleIds, enqueued: true, traces };
 }

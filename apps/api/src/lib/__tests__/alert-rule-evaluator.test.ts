@@ -4,6 +4,7 @@ import {
   NormalizedPaymentEvent,
   evaluateAlertRules,
   evaluateAndDispatch,
+  explainAlertRule,
   matchesAlertRule,
   meetsMinimumAmount,
   ruleAppliesToAsset,
@@ -114,6 +115,27 @@ describe('evaluateAlertRules — multiple assets and rule grouping', () => {
   });
 });
 
+describe('explainAlertRule — deterministic decision traces', () => {
+  it('reports disabled rules and threshold misses', () => {
+    const trace = explainAlertRule(
+      baseRule({ isActive: false, minAmount: 500, version: 3 }),
+      baseEvent({ amount: '100' }),
+    );
+    expect(trace.ruleVersion).toBe(3);
+    expect(trace.matched).toBe(false);
+    expect(trace.reasonCodes).toContain('RULE_DISABLED');
+    expect(trace.reasonCodes).toContain('MIN_AMOUNT_NOT_MET');
+  });
+
+  it('reports malformed conditions and unsupported events', () => {
+    const malformed = explainAlertRule(
+      baseRule({ conditions: { operator: 'AND', rules: [{ field: 'amount', operator: 'gt', value: 'abc' }] } }),
+      baseEvent({ amount: 'not-a-number' }),
+    );
+    expect(malformed.reasonCodes).toContain('UNSUPPORTED_EVENT');
+  });
+});
+
 describe('evaluateAndDispatch', () => {
   let deps: {
     findRules: ReturnType<typeof vi.fn>;
@@ -135,7 +157,13 @@ describe('evaluateAndDispatch', () => {
     const event = baseEvent();
     const result = await evaluateAndDispatch(event, deps);
 
-    expect(result).toEqual({ matchedRuleIds: ['rule-1'], enqueued: true });
+    expect(result).toMatchObject({ matchedRuleIds: ['rule-1'], enqueued: true });
+    expect(result.traces[0]).toMatchObject({
+      ruleId: 'rule-1',
+      ruleVersion: 1,
+      matched: true,
+      reasonCodes: ['MATCHED'],
+    });
     expect(deps.recordDispatch).toHaveBeenCalledWith('pay-1', ['rule-1']);
     expect(deps.enqueueAlert).toHaveBeenCalledWith(event);
   });
@@ -145,7 +173,7 @@ describe('evaluateAndDispatch', () => {
 
     const result = await evaluateAndDispatch(baseEvent({ asset: 'XLM' }), deps);
 
-    expect(result).toEqual({ matchedRuleIds: [], enqueued: false });
+    expect(result).toMatchObject({ matchedRuleIds: [], enqueued: false });
     expect(deps.hasDispatched).not.toHaveBeenCalled();
     expect(deps.recordDispatch).not.toHaveBeenCalled();
     expect(deps.enqueueAlert).not.toHaveBeenCalled();
@@ -156,7 +184,7 @@ describe('evaluateAndDispatch', () => {
 
     const result = await evaluateAndDispatch(baseEvent(), deps);
 
-    expect(result).toEqual({ matchedRuleIds: ['rule-1'], enqueued: false });
+    expect(result).toMatchObject({ matchedRuleIds: ['rule-1'], enqueued: false });
     expect(deps.recordDispatch).not.toHaveBeenCalled();
     expect(deps.enqueueAlert).not.toHaveBeenCalled();
   });

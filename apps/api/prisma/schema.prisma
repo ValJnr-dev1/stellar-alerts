@@ -8,21 +8,6 @@ datasource db {
 }
 
 model User {
-  id          String                   @id @default(cuid())
-  email       String                   @unique
-  createdAt   DateTime                 @default(now())
-  wallets     Wallet[]
-  webhooks    Webhook[]
-  notifyPrefs NotificationPreference?
-  sorobanSubscriptions SorobanContractSubscription[]
-  multisigSignerWatches MultisigSignerWatcher[]
-  anchorWatches         AnchorTransactionWatch[]
-  dexSwapWatches        DexSwapWatch[]
-  // Phase 7
-  treasurySweepConfigs  TreasurySweepConfig[]
-  posStores             PosStore[]
-  retainerSchedules     RetainerSchedule[]
-  workspaceContainments WorkspaceContainment[]
   id                     String                  @id @default(cuid())
   email                  String                  @unique
   displayName            String?
@@ -51,6 +36,10 @@ model User {
   simulations            TransactionSimulation[]
   workspaceMemberships   WorkspaceMember[]
   gdprExportJobs         GdprExportJob[]
+  treasurySweepConfigs   TreasurySweepConfig[]
+  posStores              PosStore[]
+  retainerSchedules      RetainerSchedule[]
+  workspaceContainments  WorkspaceContainment[]
 }
 
 model Wallet {
@@ -67,8 +56,6 @@ model Wallet {
   createdAt   DateTime         @default(now())
   payments    Payment[]
   cursor      IngestionCursor?
-  expectedSettlements ExpectedSettlement[]
-  settlementOperations SettlementOperation[]
   alertRules  AlertRule[]
   balanceSnapshots BalanceSnapshot[]
 
@@ -336,6 +323,28 @@ model AlertRuleDispatchLog {
   paymentId      String   @unique
   matchedRuleIds Json
   createdAt      DateTime @default(now())
+}
+
+// Bounded, redacted decision trace for each persisted AlertRule evaluation.
+// It stores identifiers and stable reason codes only; webhook secrets and payment
+// payload fields are intentionally excluded.
+model AlertRuleDecisionTrace {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String?
+  ruleId      String
+  paymentId   String
+  txHash      String
+  ruleVersion Int
+  matched     Boolean
+  reasonCodes Json
+  evaluatedAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([ruleId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([userId, createdAt])
+  @@index([paymentId, createdAt])
 }
 
 // One-time expiring sync codes for Telegram account linking (#260).
@@ -974,6 +983,8 @@ model PlatformAuditLog {
   @@index([eventType])
   @@index([actorId])
   @@index([targetId])
+}
+
 // Audit record of security events and contract event replay attempts
 model SecurityAuditLog {
   id          String   @id @default(cuid())
@@ -1268,6 +1279,7 @@ model Workspace {
   corridorSettlements CorridorSettlement[]
   corridorAlertRules  CorridorSpreadAlertRule[]
   corridorAlerts      CorridorSpreadAlert[]
+  wallets             Wallet[]
 
   @@index([slug])
   @@index([dataResidencyRegion])

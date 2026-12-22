@@ -154,6 +154,12 @@ jobs:
       - name: Verify generated OpenAPI types are up to date
         run: npm run generate:types:check
 
+      - name: Build TypeScript REST client
+        run: npm run build --workspace=@stellar-alerts/rest-client
+
+      - name: Test TypeScript REST client
+        run: npm run test --workspace=@stellar-alerts/rest-client
+
       - name: Check API lifecycle matches the OpenAPI spec
         run: npm run api:lifecycle:check
 

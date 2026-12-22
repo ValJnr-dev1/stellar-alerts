@@ -18,6 +18,7 @@ import { withWalletLock } from '../lib/lock';
 import { distributedLockManager } from '../lib/redlock';
 import { shouldAlert, PaymentContext } from '../lib/rules-engine';
 import { evaluateAlertRules, evaluateAndDispatch, AlertRuleRecord, NormalizedPaymentEvent } from '../lib/alert-rule-evaluator';
+import { alertRuleRepository } from '../repositories/alert-rule.repository';
 import { MemoryMonitor, MemorySnapshot } from '../utils/memory-monitor';
 import { appendPaymentChecksum } from '../services/checksumChain.service';
 import { createLogger } from '../lib/logger';
@@ -655,6 +656,12 @@ export async function processPaymentRecord(
                 });
               },
               enqueueAlert: async () => enqueuePaymentAlert(alertJobPayload),
+              recordTrace: async (trace) => {
+                await alertRuleRepository.recordDecisionTrace(trace, {
+                  userId: wallet.userId!,
+                  workspaceId: wallet.workspaceId ?? undefined,
+                });
+              },
             });
 
             dispatched = result.enqueued;
