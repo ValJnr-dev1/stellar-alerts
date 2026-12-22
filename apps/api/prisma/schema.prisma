@@ -222,6 +222,26 @@ model AlertRuleDispatchLog {
   createdAt      DateTime @default(now())
 }
 
+// Bounded, redacted decision trace for each persisted AlertRule evaluation.
+model AlertRuleDecisionTrace {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String?
+  ruleId      String
+  paymentId   String
+  txHash      String
+  ruleVersion Int
+  matched     Boolean
+  reasonCodes Json
+  evaluatedAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([ruleId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([userId, createdAt])
+  @@index([paymentId, createdAt])
+}
+
 // One-time expiring sync codes for Telegram account linking (#260).
 // Provides replay protection and confirmation tracking without exposing bot tokens.
 model TelegramSyncCode {

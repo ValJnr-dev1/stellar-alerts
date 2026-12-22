@@ -38,6 +38,29 @@ const errorResponseSchema = z.object({
   }),
 });
 
+const alertRuleDecisionTraceSchema = z.object({
+  id: z.string(),
+  ruleId: z.string(),
+  paymentId: z.string(),
+  txHash: z.string(),
+  ruleVersion: z.number().int().positive(),
+  matched: z.boolean(),
+  reasonCodes: z.array(z.enum([
+    'MATCHED',
+    'RULE_DISABLED',
+    'UNSUPPORTED_EVENT',
+    'WALLET_MISMATCH',
+    'ASSET_MISMATCH',
+    'MIN_AMOUNT_NOT_MET',
+    'MAX_AMOUNT_NOT_MET',
+    'MEMO_MISMATCH',
+    'CONDITION_MISMATCH',
+    'MALFORMED_CONDITION',
+  ])),
+  evaluatedAt: z.string().datetime(),
+  createdAt: z.string().datetime(),
+});
+
 /**
  * The `@fastify/swagger` registration options shared by `buildApp()`
  * (`app.ts`) and `scripts/generate-types.ts`.
@@ -71,6 +94,7 @@ export const openApiComponentSchemas = {
   AnalyzeSimulationInput: z.toJSONSchema(analyzeSimulationSchema),
   SimulationIdParams: z.toJSONSchema(simulationIdSchema),
   ListSimulationsQuery: z.toJSONSchema(listSimulationsQuerySchema),
+  AlertRuleDecisionTrace: z.toJSONSchema(alertRuleDecisionTraceSchema),
 };
 
 export const openApiOptions = {
