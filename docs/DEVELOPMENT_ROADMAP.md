@@ -2,11 +2,23 @@
 
 ## 1. Roadmap Architecture & Phasing Principles
 
-Our technical strategy prioritizes **system stabilization, non-custodial data security, and verifiable core operations** before expanding to external integrations and developer API offerings.
+Our technical strategy prioritizes **non-custodial data security, strict role-based authorization, and focused workspace experiences** so every user sees only what is relevant to their role. See [WORKSPACE_RBAC_ARCHITECTURE.md](WORKSPACE_RBAC_ARCHITECTURE.md) for the locked 4-layer architecture specification.
 
 ---
 
-## 2. Milestone Overview
+## 2. Active Product & Architecture Roadmap (Multi-Workspace & Role-Based UX)
+
+| Milestone | Objective | Key Deliverables | Status |
+| :--- | :--- | :--- | :--- |
+| **M1 (Foundation)** | **Security Containment & Multi-Workspace RBAC** | `Workspace`, `WorkspaceMember`, `MemberExperience`, `WorkspaceInvitation`, `WorkspaceAuditLog`, `PlatformAuditLog` in Prisma; `Role × Experience` Fastify middleware; `PlatformRole` guard on `POST /audit/commit` & `/admin/*`. | ✅ Completed |
+| **M2 (Priority 1)** | **Personal / Freelancer End-to-End Experience** | 3-workspace public landing & sign-in (`Personal`, `Business`, `Project` — zero public SecOps); clean Freelancer sidebar & above-the-fold Day-1 dashboard; 2-step setup; 1-click Telegram connect; tabbed Settings with 2FA/MFA. | ✅ Completed |
+| **M3 (Next)** | **Business / Merchant & Team Management** | Business profile & receipt branding, tagged multi-wallet analytics, Anchor (SEP-24/31) watch visibility, Owner/Admin member invitation & experience-grant UI (`/settings/team`). | ⏳ Queued |
+| **M4** | **Project / Developer & Soroban Console** | Scoped API Keys CRUD UI (`/developers/api-keys`), Webhooks & DLQ console, Testnet/Mainnet environment toggle, consolidated API Explorer, `/soroban` wrapped in `AppShell`. | ⏳ Queued |
+| **M5** | **Internal SecOps & External Merchant Integrations** | Persisted `Incident` model + `/internal/incidents` gated by `PlatformRole`, `PlatformAuditLog` viewer, and normalized external payment-provider event reconciliation. | ⏳ Queued |
+
+---
+
+## 3. Historical Stabilization Baseline (Completed)
 
 | Milestone | Objective | Key Deliverables | Risk Level |
 | :--- | :--- | :--- | :--- |

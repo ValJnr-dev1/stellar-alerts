@@ -1,0 +1,18 @@
+{
+  "common.appName": "ستيلر أليرتس",
+  "common.loading": "جارٍ التحميل…",
+  "common.save": "حفظ",
+  "common.cancel": "إلغاء",
+  "dashboard.title": "لوحة التحكم",
+  "dashboard.welcome": "مرحبًا بعودتك، {name}",
+  "alerts.title": "التنبيهات",
+  "alerts.empty": "لا توجد تنبيهات حتى الآن",
+  "alerts.newAlert": "تنبيه جديد",
+  "receipt.title": "إيصال الدفع",
+  "receipt.amount": "المبلغ",
+  "receipt.date": "التاريخ",
+  "receipt.from": "من",
+  "receipt.to": "إلى",
+  "settings.title": "الإعدادات",
+  "settings.language": "اللغة"
+}

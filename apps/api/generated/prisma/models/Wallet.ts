@@ -27,24 +27,32 @@ export type AggregateWallet = {
 export type WalletMinAggregateOutputType = {
   id: string | null
   userId: string | null
+  workspaceId: string | null
   publicKey: string | null
   label: string | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
 export type WalletMaxAggregateOutputType = {
   id: string | null
   userId: string | null
+  workspaceId: string | null
   publicKey: string | null
   label: string | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
 export type WalletCountAggregateOutputType = {
   id: number
   userId: number
+  workspaceId: number
   publicKey: number
   label: number
+  tags: number
+  metadata: number
+  deletedAt: number
   createdAt: number
   _all: number
 }
@@ -53,24 +61,32 @@ export type WalletCountAggregateOutputType = {
 export type WalletMinAggregateInputType = {
   id?: true
   userId?: true
+  workspaceId?: true
   publicKey?: true
   label?: true
+  deletedAt?: true
   createdAt?: true
 }
 
 export type WalletMaxAggregateInputType = {
   id?: true
   userId?: true
+  workspaceId?: true
   publicKey?: true
   label?: true
+  deletedAt?: true
   createdAt?: true
 }
 
 export type WalletCountAggregateInputType = {
   id?: true
   userId?: true
+  workspaceId?: true
   publicKey?: true
   label?: true
+  tags?: true
+  metadata?: true
+  deletedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -150,8 +166,12 @@ export type WalletGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
 export type WalletGroupByOutputType = {
   id: string
   userId: string
+  workspaceId: string | null
   publicKey: string
   label: string | null
+  tags: string[]
+  metadata: runtime.JsonValue
+  deletedAt: Date | null
   createdAt: Date
   _count: WalletCountAggregateOutputType | null
   _min: WalletMinAggregateOutputType | null
@@ -179,10 +199,15 @@ export type WalletWhereInput = {
   NOT?: Prisma.WalletWhereInput | Prisma.WalletWhereInput[]
   id?: Prisma.StringFilter<"Wallet"> | string
   userId?: Prisma.StringFilter<"Wallet"> | string
+  workspaceId?: Prisma.StringNullableFilter<"Wallet"> | string | null
   publicKey?: Prisma.StringFilter<"Wallet"> | string
   label?: Prisma.StringNullableFilter<"Wallet"> | string | null
+  tags?: Prisma.StringNullableListFilter<"Wallet">
+  metadata?: Prisma.JsonFilter<"Wallet">
+  deletedAt?: Prisma.DateTimeNullableFilter<"Wallet"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Wallet"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  workspace?: Prisma.XOR<Prisma.WorkspaceNullableScalarRelationFilter, Prisma.WorkspaceWhereInput> | null
   payments?: Prisma.PaymentListRelationFilter
   cursor?: Prisma.XOR<Prisma.IngestionCursorNullableScalarRelationFilter, Prisma.IngestionCursorWhereInput> | null
   alertRules?: Prisma.AlertRuleListRelationFilter
@@ -191,10 +216,15 @@ export type WalletWhereInput = {
 export type WalletOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrderInput | Prisma.SortOrder
   publicKey?: Prisma.SortOrder
   label?: Prisma.SortOrderInput | Prisma.SortOrder
+  tags?: Prisma.SortOrder
+  metadata?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
+  workspace?: Prisma.WorkspaceOrderByWithRelationInput
   payments?: Prisma.PaymentOrderByRelationAggregateInput
   cursor?: Prisma.IngestionCursorOrderByWithRelationInput
   alertRules?: Prisma.AlertRuleOrderByRelationAggregateInput
@@ -207,9 +237,14 @@ export type WalletWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.WalletWhereInput[]
   NOT?: Prisma.WalletWhereInput | Prisma.WalletWhereInput[]
   userId?: Prisma.StringFilter<"Wallet"> | string
+  workspaceId?: Prisma.StringNullableFilter<"Wallet"> | string | null
   label?: Prisma.StringNullableFilter<"Wallet"> | string | null
+  tags?: Prisma.StringNullableListFilter<"Wallet">
+  metadata?: Prisma.JsonFilter<"Wallet">
+  deletedAt?: Prisma.DateTimeNullableFilter<"Wallet"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Wallet"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
+  workspace?: Prisma.XOR<Prisma.WorkspaceNullableScalarRelationFilter, Prisma.WorkspaceWhereInput> | null
   payments?: Prisma.PaymentListRelationFilter
   cursor?: Prisma.XOR<Prisma.IngestionCursorNullableScalarRelationFilter, Prisma.IngestionCursorWhereInput> | null
   alertRules?: Prisma.AlertRuleListRelationFilter
@@ -218,8 +253,12 @@ export type WalletWhereUniqueInput = Prisma.AtLeast<{
 export type WalletOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrderInput | Prisma.SortOrder
   publicKey?: Prisma.SortOrder
   label?: Prisma.SortOrderInput | Prisma.SortOrder
+  tags?: Prisma.SortOrder
+  metadata?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.WalletCountOrderByAggregateInput
   _max?: Prisma.WalletMaxOrderByAggregateInput
@@ -232,8 +271,12 @@ export type WalletScalarWhereWithAggregatesInput = {
   NOT?: Prisma.WalletScalarWhereWithAggregatesInput | Prisma.WalletScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Wallet"> | string
   userId?: Prisma.StringWithAggregatesFilter<"Wallet"> | string
+  workspaceId?: Prisma.StringNullableWithAggregatesFilter<"Wallet"> | string | null
   publicKey?: Prisma.StringWithAggregatesFilter<"Wallet"> | string
   label?: Prisma.StringNullableWithAggregatesFilter<"Wallet"> | string | null
+  tags?: Prisma.StringNullableListFilter<"Wallet">
+  metadata?: Prisma.JsonWithAggregatesFilter<"Wallet">
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Wallet"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Wallet"> | Date | string
 }
 
@@ -241,8 +284,12 @@ export type WalletCreateInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWalletsInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutWalletsInput
   payments?: Prisma.PaymentCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorCreateNestedOneWithoutWalletInput
   alertRules?: Prisma.AlertRuleCreateNestedManyWithoutWalletInput
@@ -251,8 +298,12 @@ export type WalletCreateInput = {
 export type WalletUncheckedCreateInput = {
   id?: string
   userId: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorUncheckedCreateNestedOneWithoutWalletInput
@@ -263,8 +314,12 @@ export type WalletUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWalletsNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutWalletsNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUpdateOneWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUpdateManyWithoutWalletNestedInput
@@ -273,8 +328,12 @@ export type WalletUpdateInput = {
 export type WalletUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUncheckedUpdateOneWithoutWalletNestedInput
@@ -284,8 +343,12 @@ export type WalletUncheckedUpdateInput = {
 export type WalletCreateManyInput = {
   id?: string
   userId: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -293,14 +356,21 @@ export type WalletUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WalletUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -317,24 +387,32 @@ export type WalletOrderByRelationAggregateInput = {
 export type WalletCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
   publicKey?: Prisma.SortOrder
   label?: Prisma.SortOrder
+  tags?: Prisma.SortOrder
+  metadata?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type WalletMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
   publicKey?: Prisma.SortOrder
   label?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type WalletMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
   publicKey?: Prisma.SortOrder
   label?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -390,6 +468,15 @@ export type WalletUncheckedUpdateManyWithoutUserNestedInput = {
   deleteMany?: Prisma.WalletScalarWhereInput | Prisma.WalletScalarWhereInput[]
 }
 
+export type WalletCreatetagsInput = {
+  set: string[]
+}
+
+export type WalletUpdatetagsInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type WalletCreateNestedOneWithoutCursorInput = {
   create?: Prisma.XOR<Prisma.WalletCreateWithoutCursorInput, Prisma.WalletUncheckedCreateWithoutCursorInput>
   connectOrCreate?: Prisma.WalletCreateOrConnectWithoutCursorInput
@@ -434,11 +521,57 @@ export type WalletUpdateOneWithoutAlertRulesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WalletUpdateToOneWithWhereWithoutAlertRulesInput, Prisma.WalletUpdateWithoutAlertRulesInput>, Prisma.WalletUncheckedUpdateWithoutAlertRulesInput>
 }
 
+export type WalletCreateNestedManyWithoutWorkspaceInput = {
+  create?: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput> | Prisma.WalletCreateWithoutWorkspaceInput[] | Prisma.WalletUncheckedCreateWithoutWorkspaceInput[]
+  connectOrCreate?: Prisma.WalletCreateOrConnectWithoutWorkspaceInput | Prisma.WalletCreateOrConnectWithoutWorkspaceInput[]
+  createMany?: Prisma.WalletCreateManyWorkspaceInputEnvelope
+  connect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+}
+
+export type WalletUncheckedCreateNestedManyWithoutWorkspaceInput = {
+  create?: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput> | Prisma.WalletCreateWithoutWorkspaceInput[] | Prisma.WalletUncheckedCreateWithoutWorkspaceInput[]
+  connectOrCreate?: Prisma.WalletCreateOrConnectWithoutWorkspaceInput | Prisma.WalletCreateOrConnectWithoutWorkspaceInput[]
+  createMany?: Prisma.WalletCreateManyWorkspaceInputEnvelope
+  connect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+}
+
+export type WalletUpdateManyWithoutWorkspaceNestedInput = {
+  create?: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput> | Prisma.WalletCreateWithoutWorkspaceInput[] | Prisma.WalletUncheckedCreateWithoutWorkspaceInput[]
+  connectOrCreate?: Prisma.WalletCreateOrConnectWithoutWorkspaceInput | Prisma.WalletCreateOrConnectWithoutWorkspaceInput[]
+  upsert?: Prisma.WalletUpsertWithWhereUniqueWithoutWorkspaceInput | Prisma.WalletUpsertWithWhereUniqueWithoutWorkspaceInput[]
+  createMany?: Prisma.WalletCreateManyWorkspaceInputEnvelope
+  set?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  disconnect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  delete?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  connect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  update?: Prisma.WalletUpdateWithWhereUniqueWithoutWorkspaceInput | Prisma.WalletUpdateWithWhereUniqueWithoutWorkspaceInput[]
+  updateMany?: Prisma.WalletUpdateManyWithWhereWithoutWorkspaceInput | Prisma.WalletUpdateManyWithWhereWithoutWorkspaceInput[]
+  deleteMany?: Prisma.WalletScalarWhereInput | Prisma.WalletScalarWhereInput[]
+}
+
+export type WalletUncheckedUpdateManyWithoutWorkspaceNestedInput = {
+  create?: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput> | Prisma.WalletCreateWithoutWorkspaceInput[] | Prisma.WalletUncheckedCreateWithoutWorkspaceInput[]
+  connectOrCreate?: Prisma.WalletCreateOrConnectWithoutWorkspaceInput | Prisma.WalletCreateOrConnectWithoutWorkspaceInput[]
+  upsert?: Prisma.WalletUpsertWithWhereUniqueWithoutWorkspaceInput | Prisma.WalletUpsertWithWhereUniqueWithoutWorkspaceInput[]
+  createMany?: Prisma.WalletCreateManyWorkspaceInputEnvelope
+  set?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  disconnect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  delete?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  connect?: Prisma.WalletWhereUniqueInput | Prisma.WalletWhereUniqueInput[]
+  update?: Prisma.WalletUpdateWithWhereUniqueWithoutWorkspaceInput | Prisma.WalletUpdateWithWhereUniqueWithoutWorkspaceInput[]
+  updateMany?: Prisma.WalletUpdateManyWithWhereWithoutWorkspaceInput | Prisma.WalletUpdateManyWithWhereWithoutWorkspaceInput[]
+  deleteMany?: Prisma.WalletScalarWhereInput | Prisma.WalletScalarWhereInput[]
+}
+
 export type WalletCreateWithoutUserInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutWalletsInput
   payments?: Prisma.PaymentCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorCreateNestedOneWithoutWalletInput
   alertRules?: Prisma.AlertRuleCreateNestedManyWithoutWalletInput
@@ -446,8 +579,12 @@ export type WalletCreateWithoutUserInput = {
 
 export type WalletUncheckedCreateWithoutUserInput = {
   id?: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorUncheckedCreateNestedOneWithoutWalletInput
@@ -486,8 +623,12 @@ export type WalletScalarWhereInput = {
   NOT?: Prisma.WalletScalarWhereInput | Prisma.WalletScalarWhereInput[]
   id?: Prisma.StringFilter<"Wallet"> | string
   userId?: Prisma.StringFilter<"Wallet"> | string
+  workspaceId?: Prisma.StringNullableFilter<"Wallet"> | string | null
   publicKey?: Prisma.StringFilter<"Wallet"> | string
   label?: Prisma.StringNullableFilter<"Wallet"> | string | null
+  tags?: Prisma.StringNullableListFilter<"Wallet">
+  metadata?: Prisma.JsonFilter<"Wallet">
+  deletedAt?: Prisma.DateTimeNullableFilter<"Wallet"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Wallet"> | Date | string
 }
 
@@ -495,8 +636,12 @@ export type WalletCreateWithoutCursorInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWalletsInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutWalletsInput
   payments?: Prisma.PaymentCreateNestedManyWithoutWalletInput
   alertRules?: Prisma.AlertRuleCreateNestedManyWithoutWalletInput
 }
@@ -504,8 +649,12 @@ export type WalletCreateWithoutCursorInput = {
 export type WalletUncheckedCreateWithoutCursorInput = {
   id?: string
   userId: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutWalletInput
   alertRules?: Prisma.AlertRuleUncheckedCreateNestedManyWithoutWalletInput
@@ -531,8 +680,12 @@ export type WalletUpdateWithoutCursorInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWalletsNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutWalletsNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUpdateManyWithoutWalletNestedInput
 }
@@ -540,8 +693,12 @@ export type WalletUpdateWithoutCursorInput = {
 export type WalletUncheckedUpdateWithoutCursorInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUncheckedUpdateManyWithoutWalletNestedInput
@@ -551,8 +708,12 @@ export type WalletCreateWithoutPaymentsInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWalletsInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutWalletsInput
   cursor?: Prisma.IngestionCursorCreateNestedOneWithoutWalletInput
   alertRules?: Prisma.AlertRuleCreateNestedManyWithoutWalletInput
 }
@@ -560,8 +721,12 @@ export type WalletCreateWithoutPaymentsInput = {
 export type WalletUncheckedCreateWithoutPaymentsInput = {
   id?: string
   userId: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   cursor?: Prisma.IngestionCursorUncheckedCreateNestedOneWithoutWalletInput
   alertRules?: Prisma.AlertRuleUncheckedCreateNestedManyWithoutWalletInput
@@ -587,8 +752,12 @@ export type WalletUpdateWithoutPaymentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWalletsNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutWalletsNestedInput
   cursor?: Prisma.IngestionCursorUpdateOneWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUpdateManyWithoutWalletNestedInput
 }
@@ -596,8 +765,12 @@ export type WalletUpdateWithoutPaymentsInput = {
 export type WalletUncheckedUpdateWithoutPaymentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cursor?: Prisma.IngestionCursorUncheckedUpdateOneWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUncheckedUpdateManyWithoutWalletNestedInput
@@ -607,8 +780,12 @@ export type WalletCreateWithoutAlertRulesInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWalletsInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutWalletsInput
   payments?: Prisma.PaymentCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorCreateNestedOneWithoutWalletInput
 }
@@ -616,8 +793,12 @@ export type WalletCreateWithoutAlertRulesInput = {
 export type WalletUncheckedCreateWithoutAlertRulesInput = {
   id?: string
   userId: string
+  workspaceId?: string | null
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutWalletInput
   cursor?: Prisma.IngestionCursorUncheckedCreateNestedOneWithoutWalletInput
@@ -643,8 +824,12 @@ export type WalletUpdateWithoutAlertRulesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWalletsNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutWalletsNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUpdateOneWithoutWalletNestedInput
 }
@@ -652,17 +837,79 @@ export type WalletUpdateWithoutAlertRulesInput = {
 export type WalletUncheckedUpdateWithoutAlertRulesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUncheckedUpdateOneWithoutWalletNestedInput
 }
 
-export type WalletCreateManyUserInput = {
+export type WalletCreateWithoutWorkspaceInput = {
   id?: string
   publicKey: string
   label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutWalletsInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutWalletInput
+  cursor?: Prisma.IngestionCursorCreateNestedOneWithoutWalletInput
+  alertRules?: Prisma.AlertRuleCreateNestedManyWithoutWalletInput
+}
+
+export type WalletUncheckedCreateWithoutWorkspaceInput = {
+  id?: string
+  userId: string
+  publicKey: string
+  label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutWalletInput
+  cursor?: Prisma.IngestionCursorUncheckedCreateNestedOneWithoutWalletInput
+  alertRules?: Prisma.AlertRuleUncheckedCreateNestedManyWithoutWalletInput
+}
+
+export type WalletCreateOrConnectWithoutWorkspaceInput = {
+  where: Prisma.WalletWhereUniqueInput
+  create: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput>
+}
+
+export type WalletCreateManyWorkspaceInputEnvelope = {
+  data: Prisma.WalletCreateManyWorkspaceInput | Prisma.WalletCreateManyWorkspaceInput[]
+  skipDuplicates?: boolean
+}
+
+export type WalletUpsertWithWhereUniqueWithoutWorkspaceInput = {
+  where: Prisma.WalletWhereUniqueInput
+  update: Prisma.XOR<Prisma.WalletUpdateWithoutWorkspaceInput, Prisma.WalletUncheckedUpdateWithoutWorkspaceInput>
+  create: Prisma.XOR<Prisma.WalletCreateWithoutWorkspaceInput, Prisma.WalletUncheckedCreateWithoutWorkspaceInput>
+}
+
+export type WalletUpdateWithWhereUniqueWithoutWorkspaceInput = {
+  where: Prisma.WalletWhereUniqueInput
+  data: Prisma.XOR<Prisma.WalletUpdateWithoutWorkspaceInput, Prisma.WalletUncheckedUpdateWithoutWorkspaceInput>
+}
+
+export type WalletUpdateManyWithWhereWithoutWorkspaceInput = {
+  where: Prisma.WalletScalarWhereInput
+  data: Prisma.XOR<Prisma.WalletUpdateManyMutationInput, Prisma.WalletUncheckedUpdateManyWithoutWorkspaceInput>
+}
+
+export type WalletCreateManyUserInput = {
+  id?: string
+  workspaceId?: string | null
+  publicKey: string
+  label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -670,7 +917,11 @@ export type WalletUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  workspace?: Prisma.WorkspaceUpdateOneWithoutWalletsNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUpdateOneWithoutWalletNestedInput
   alertRules?: Prisma.AlertRuleUpdateManyWithoutWalletNestedInput
@@ -678,8 +929,12 @@ export type WalletUpdateWithoutUserInput = {
 
 export type WalletUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payments?: Prisma.PaymentUncheckedUpdateManyWithoutWalletNestedInput
   cursor?: Prisma.IngestionCursorUncheckedUpdateOneWithoutWalletNestedInput
@@ -688,8 +943,62 @@ export type WalletUncheckedUpdateWithoutUserInput = {
 
 export type WalletUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   publicKey?: Prisma.StringFieldUpdateOperationsInput | string
   label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type WalletCreateManyWorkspaceInput = {
+  id?: string
+  userId: string
+  publicKey: string
+  label?: string | null
+  tags?: Prisma.WalletCreatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+}
+
+export type WalletUpdateWithoutWorkspaceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  publicKey?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutWalletsNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutWalletNestedInput
+  cursor?: Prisma.IngestionCursorUpdateOneWithoutWalletNestedInput
+  alertRules?: Prisma.AlertRuleUpdateManyWithoutWalletNestedInput
+}
+
+export type WalletUncheckedUpdateWithoutWorkspaceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  publicKey?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutWalletNestedInput
+  cursor?: Prisma.IngestionCursorUncheckedUpdateOneWithoutWalletNestedInput
+  alertRules?: Prisma.AlertRuleUncheckedUpdateManyWithoutWalletNestedInput
+}
+
+export type WalletUncheckedUpdateManyWithoutWorkspaceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  publicKey?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tags?: Prisma.WalletUpdatetagsInput | string[]
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -736,10 +1045,15 @@ export type WalletCountOutputTypeCountAlertRulesArgs<ExtArgs extends runtime.Typ
 export type WalletSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
+  workspaceId?: boolean
   publicKey?: boolean
   label?: boolean
+  tags?: boolean
+  metadata?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
   payments?: boolean | Prisma.Wallet$paymentsArgs<ExtArgs>
   cursor?: boolean | Prisma.Wallet$cursorArgs<ExtArgs>
   alertRules?: boolean | Prisma.Wallet$alertRulesArgs<ExtArgs>
@@ -749,32 +1063,47 @@ export type WalletSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
 export type WalletSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
+  workspaceId?: boolean
   publicKey?: boolean
   label?: boolean
+  tags?: boolean
+  metadata?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
 }, ExtArgs["result"]["wallet"]>
 
 export type WalletSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
+  workspaceId?: boolean
   publicKey?: boolean
   label?: boolean
+  tags?: boolean
+  metadata?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
 }, ExtArgs["result"]["wallet"]>
 
 export type WalletSelectScalar = {
   id?: boolean
   userId?: boolean
+  workspaceId?: boolean
   publicKey?: boolean
   label?: boolean
+  tags?: boolean
+  metadata?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }
 
-export type WalletOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "publicKey" | "label" | "createdAt", ExtArgs["result"]["wallet"]>
+export type WalletOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "workspaceId" | "publicKey" | "label" | "tags" | "metadata" | "deletedAt" | "createdAt", ExtArgs["result"]["wallet"]>
 export type WalletInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
   payments?: boolean | Prisma.Wallet$paymentsArgs<ExtArgs>
   cursor?: boolean | Prisma.Wallet$cursorArgs<ExtArgs>
   alertRules?: boolean | Prisma.Wallet$alertRulesArgs<ExtArgs>
@@ -782,15 +1111,18 @@ export type WalletInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 }
 export type WalletIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
 }
 export type WalletIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+  workspace?: boolean | Prisma.Wallet$workspaceArgs<ExtArgs>
 }
 
 export type $WalletPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Wallet"
   objects: {
     user: Prisma.$UserPayload<ExtArgs>
+    workspace: Prisma.$WorkspacePayload<ExtArgs> | null
     payments: Prisma.$PaymentPayload<ExtArgs>[]
     cursor: Prisma.$IngestionCursorPayload<ExtArgs> | null
     alertRules: Prisma.$AlertRulePayload<ExtArgs>[]
@@ -798,8 +1130,12 @@ export type $WalletPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     userId: string
+    workspaceId: string | null
     publicKey: string
     label: string | null
+    tags: string[]
+    metadata: runtime.JsonValue
+    deletedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["wallet"]>
   composites: {}
@@ -1196,6 +1532,7 @@ readonly fields: WalletFieldRefs;
 export interface Prisma__WalletClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  workspace<T extends Prisma.Wallet$workspaceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Wallet$workspaceArgs<ExtArgs>>): Prisma.Prisma__WorkspaceClient<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   payments<T extends Prisma.Wallet$paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Wallet$paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   cursor<T extends Prisma.Wallet$cursorArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Wallet$cursorArgs<ExtArgs>>): Prisma.Prisma__IngestionCursorClient<runtime.Types.Result.GetResult<Prisma.$IngestionCursorPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   alertRules<T extends Prisma.Wallet$alertRulesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Wallet$alertRulesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AlertRulePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -1230,8 +1567,12 @@ export interface Prisma__WalletClient<T, Null = never, ExtArgs extends runtime.T
 export interface WalletFieldRefs {
   readonly id: Prisma.FieldRef<"Wallet", 'String'>
   readonly userId: Prisma.FieldRef<"Wallet", 'String'>
+  readonly workspaceId: Prisma.FieldRef<"Wallet", 'String'>
   readonly publicKey: Prisma.FieldRef<"Wallet", 'String'>
   readonly label: Prisma.FieldRef<"Wallet", 'String'>
+  readonly tags: Prisma.FieldRef<"Wallet", 'String[]'>
+  readonly metadata: Prisma.FieldRef<"Wallet", 'Json'>
+  readonly deletedAt: Prisma.FieldRef<"Wallet", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Wallet", 'DateTime'>
 }
     
@@ -1631,6 +1972,25 @@ export type WalletDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Intern
    * Limit how many Wallets to delete.
    */
   limit?: number
+}
+
+/**
+ * Wallet.workspace
+ */
+export type Wallet$workspaceArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Workspace
+   */
+  select?: Prisma.WorkspaceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Workspace
+   */
+  omit?: Prisma.WorkspaceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.WorkspaceInclude<ExtArgs> | null
+  where?: Prisma.WorkspaceWhereInput
 }
 
 /**

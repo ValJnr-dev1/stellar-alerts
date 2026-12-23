@@ -2,9 +2,23 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
+import { render } from 'ink';
+import { createElement } from 'react';
 import { registerWalletCommands } from './commands/wallet.js';
+import { registerInitCommand } from './commands/init.js';
 import { registerStreamCommands } from './commands/stream.js';
+import { registerTailCommand } from './commands/tail.js';
 import { registerProfileCommands } from './commands/profile.js';
+import { registerCompletionCommands } from './commands/completion.js';
+import { registerMultisigCommands } from './commands/multisig.js';
+import { registerVerifyProofCommand } from './commands/verify-proof.js';
+import { registerTopCommand } from './commands/top.js';
+import { registerValidateCommand } from './commands/validate.js';
+import { registerHistoryCommand } from './commands/history.js';
+import { registerWorkspaceCommands } from './commands/workspace.js';
+import { registerSyncCommand } from './commands/sync.js';
+import { registerRecordCommands } from './commands/record.js';
+import StreamTui from './tui/stream-tui.js';
 
 const program = new Command();
 
@@ -16,12 +30,27 @@ program
   .option(
     '--profile <name>',
     'Configuration profile to use for this invocation (overrides active profile)',
+  )
+  .option(
+    '--workspace <id>',
+    'Workspace ID to use for this invocation (overrides stored workspace, sets X-Workspace-Id header)',
   );
 
 // Register command groups
 registerWalletCommands(program);
+registerInitCommand(program);
 registerStreamCommands(program);
+registerTailCommand(program);
 registerProfileCommands(program);
+registerCompletionCommands(program);
+registerMultisigCommands(program);
+registerVerifyProofCommand(program);
+registerTopCommand(program);
+registerValidateCommand(program);
+registerHistoryCommand(program);
+registerWorkspaceCommands(program);
+registerSyncCommand(program);
+registerRecordCommands(program);
 
 // Health check command
 program
@@ -41,6 +70,14 @@ program
       console.log(chalk.red(`❌ API is not reachable: ${(error as Error).message}`));
       process.exit(1);
     }
+  });
+
+// TUI Dashboard command
+program
+  .command('tui')
+  .description('Launch interactive Terminal UI (TUI) dashboard')
+  .action(() => {
+    render(createElement(StreamTui));
   });
 
 // Error handling

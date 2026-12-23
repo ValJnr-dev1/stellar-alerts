@@ -28,11 +28,11 @@ export interface components {
         CreateWalletInput: {
             publicKey: string;
             label?: string;
+            tags?: string[];
             zkProof?: unknown;
             publicSignals?: string[];
         };
         CreateWebhookInput: {
-            /** Format: uri */
             url: string;
             payloadTemplate?: string;
         };
@@ -291,6 +291,36 @@ export interface components {
             /** @enum {string} */
             band?: "SAFE" | "LOW" | "MODERATE" | "HIGH" | "CRITICAL";
             sourceAccount?: string;
+        };
+        DeliveryActivityIdParams: {
+            id: string;
+        };
+        AlertRuleDecisionTrace: {
+            id: string;
+            ruleId: string;
+            paymentId: string;
+            txHash: string;
+            ruleVersion: number;
+            matched: boolean;
+            reasonCodes: ("MATCHED" | "RULE_DISABLED" | "UNSUPPORTED_EVENT" | "WALLET_MISMATCH" | "ASSET_MISMATCH" | "MIN_AMOUNT_NOT_MET" | "MAX_AMOUNT_NOT_MET" | "MEMO_MISMATCH" | "CONDITION_MISMATCH" | "MALFORMED_CONDITION")[];
+            /** Format: date-time */
+            evaluatedAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ListDeliveryActivityQuery: {
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            channel?: string;
+            walletId?: string;
+            /** @enum {string} */
+            status?: "queued" | "retrying" | "delivered" | "quarantined" | "terminal_failure" | "suppressed" | "skipped" | "pending" | "in_progress" | "failed" | "exhausted";
+            q?: string;
+            /** @default 20 */
+            limit: number;
+            cursor?: string;
         };
     };
     responses: never;

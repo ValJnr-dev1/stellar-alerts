@@ -1,0 +1,18 @@
+{
+  "common.appName": "Stellar Alerts",
+  "common.loading": "Loading…",
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "dashboard.title": "Dashboard",
+  "dashboard.welcome": "Welcome back, {name}",
+  "alerts.title": "Alerts",
+  "alerts.empty": "No alerts yet",
+  "alerts.newAlert": "New alert",
+  "receipt.title": "Payment receipt",
+  "receipt.amount": "Amount",
+  "receipt.date": "Date",
+  "receipt.from": "From",
+  "receipt.to": "To",
+  "settings.title": "Settings",
+  "settings.language": "Language"
+}

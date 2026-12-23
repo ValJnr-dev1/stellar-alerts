@@ -28,10 +28,16 @@ import {
 } from './profile-types.js';
 import {
   sealVault,
+  sealArgon2Vault,
   openVault,
   parseVaultFile,
   emptyVaultPayload,
 } from './vault.js';
+
+// NOTE: ConfigValidator (packages/cli/src/lib/config-validator.ts) is expected to
+// provide schema validation of profiles.json against config.schema.json. Its
+// integration point is readProfilesFile below.
+import { validateProfilesFile } from './config-validator.js';
 
 // ---------------------------------------------------------------------------
 // Configuration directory resolution
@@ -88,6 +94,9 @@ function readProfilesFile(configDir: string): ProfilesFile {
       `Profiles file at ${filePath} is not valid JSON. It may be corrupt.`,
     );
   }
+
+  // Validate against config.schema.json; throws a descriptive ProfileError on failure.
+  validateProfilesFile(parsed, filePath);
 
   if (
     typeof parsed !== 'object' ||
@@ -149,11 +158,15 @@ async function writeVaultPayload(
   configDir: string,
   payload: VaultPayload,
   password: string,
+  kdf: 'argon2id' | 'scrypt' = 'argon2id',
 ): Promise<void> {
   ensureConfigDir(configDir);
   const vaultPath = getVaultFilePath(configDir);
 
-  const vaultFile = await sealVault(payload, password);
+  const vaultFile =
+    kdf === 'argon2id'
+      ? await sealArgon2Vault(payload, password)
+      : await sealVault(payload, password);
 
   try {
     writeFileSync(vaultPath, JSON.stringify(vaultFile, null, 2), {

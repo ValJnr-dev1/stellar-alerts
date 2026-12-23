@@ -1,0 +1,18 @@
+{
+  "common.appName": "Stellar Alerts",
+  "common.loading": "Chargement…",
+  "common.save": "Enregistrer",
+  "common.cancel": "Annuler",
+  "dashboard.title": "Tableau de bord",
+  "dashboard.welcome": "Content de vous revoir, {name}",
+  "alerts.title": "Alertes",
+  "alerts.empty": "Aucune alerte pour le moment",
+  "alerts.newAlert": "Nouvelle alerte",
+  "receipt.title": "Reçu de paiement",
+  "receipt.amount": "Montant",
+  "receipt.date": "Date",
+  "receipt.from": "De",
+  "receipt.to": "À",
+  "settings.title": "Paramètres",
+  "settings.language": "Langue"
+}

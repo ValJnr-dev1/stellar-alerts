@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { alertRulesController } from './alert-rules.controller';
 import { authenticateHook } from '../../middleware/auth.middleware';
+import { resolveWorkspaceContext, requireWorkspacePermission } from '../../middleware/workspace-auth.middleware';
 
 export async function alertRulesRoutes(app: FastifyInstance) {
   app.post(
@@ -43,5 +44,11 @@ export async function alertRulesRoutes(app: FastifyInstance) {
     '/alert-rules/migrate-legacy',
     { preHandler: [authenticateHook] },
     alertRulesController.migrateLegacy.bind(alertRulesController)
+  );
+
+  app.get(
+    '/alert-rules/:id/traces',
+    { preHandler: [authenticateHook, resolveWorkspaceContext, requireWorkspacePermission('rules:read')] },
+    alertRulesController.getDecisionTraces.bind(alertRulesController)
   );
 }
