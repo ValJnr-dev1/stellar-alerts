@@ -97,6 +97,8 @@ export interface BacktestReport {
   evaluationErrors: number;
   /** Matches per day over the observed span (min. 1 day). */
   averageMatchesPerDay: number;
+  /** True when `averageMatchesPerDay` is at or above `BACKTEST_NOISY_THRESHOLD_PER_DAY`. */
+  isNoisy: boolean;
   sampleMatches: BacktestSampleMatch[];
   /** Matches bucketed by UTC hour of day; index 0 = 00:00-00:59. Always 24 entries. */
   hourlyDistribution: number[];
@@ -107,6 +109,8 @@ export interface BacktestReport {
 export const BACKTEST_DEFAULT_SAMPLE_SIZE = 10;
 export const BACKTEST_MAX_SAMPLE_SIZE = 100;
 export const BACKTEST_DEFAULT_MAX_EVENTS = 250_000;
+/** `averageMatchesPerDay` at or above this flags the rule as noisy (#1132). */
+export const BACKTEST_NOISY_THRESHOLD_PER_DAY = 50;
 
 const DAY_MS = 86_400_000;
 const DRAFT_RULE_ID = 'backtest-draft';
@@ -208,6 +212,7 @@ export class BacktestReplayEngine {
       matchRate: evaluated === 0 ? 0 : round(matches / evaluated),
       evaluationErrors: errors,
       averageMatchesPerDay: round(matches / spanDays),
+      isNoisy: matches / spanDays >= BACKTEST_NOISY_THRESHOLD_PER_DAY,
       sampleMatches: samples,
       hourlyDistribution: hourly,
       peakHour,

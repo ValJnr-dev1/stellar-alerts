@@ -18,10 +18,19 @@ export const REALTIME_CHANNELS = {
 } as const;
 
 export interface RealtimeEnvelope<T = unknown> {
+  /** Stable replay cursor assigned at publish time so every API pod agrees on it (#1207). */
+  id?: string;
   userId: string;
   type: 'payment' | 'delivery';
   payload: T;
   timestamp: string;
+}
+
+let realtimeSequence = 0;
+
+/** Cursor for a persisted realtime event: `<epoch-ms>-<sequence>`, ordered per process. */
+export function nextRealtimeEventId(now: number = Date.now()): string {
+  return `${now}-${++realtimeSequence}`;
 }
 
 /** Stable SSE identity. The timestamp prefix keeps IDs ordered across pods. */
@@ -55,6 +64,7 @@ async function publish(channel: string, envelope: unknown): Promise<void> {
 
 export function publishPaymentEvent(userId: string, payment: unknown): Promise<void> {
   return publish(REALTIME_CHANNELS.PAYMENTS, {
+    id: nextRealtimeEventId(),
     userId,
     type: 'payment',
     payload: payment,
@@ -64,6 +74,7 @@ export function publishPaymentEvent(userId: string, payment: unknown): Promise<v
 
 export function publishDeliveryEvent(userId: string, delivery: unknown): Promise<void> {
   return publish(REALTIME_CHANNELS.DELIVERIES, {
+    id: nextRealtimeEventId(),
     userId,
     type: 'delivery',
     payload: delivery,

@@ -25,7 +25,12 @@ export class SimulationController {
 
     try {
       const userId = (request as any).user.id;
-      const simulation = await simulationService.analyze(userId, parsed.data);
+      const scope = request.networkScope;
+      const input =
+        parsed.data.network === undefined && scope
+          ? { ...parsed.data, network: scope.simulationNetwork }
+          : parsed.data;
+      const simulation = await simulationService.analyze(userId, input);
       return reply.status(201).header('Location', `/simulations/${simulation.id}`).send({ success: true, simulation });
     } catch (error) {
       return sendSimulationError(reply, error);
@@ -39,7 +44,12 @@ export class SimulationController {
     }
 
     const userId = (request as any).user.id;
-    const result = await simulationService.list(userId, parsed.data);
+    const scope = request.networkScope;
+    const query =
+      parsed.data.network === undefined && scope
+        ? { ...parsed.data, network: scope.simulationNetwork }
+        : parsed.data;
+    const result = await simulationService.list(userId, query);
     return reply.send({ success: true, ...result });
   }
 

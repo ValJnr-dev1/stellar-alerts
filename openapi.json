@@ -1322,11 +1322,89 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 56
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "TESTNET",
+              "FUTURENET"
+            ]
           }
         },
         "required": [
           "page",
           "pageSize"
+        ],
+        "additionalProperties": false
+      },
+      "DeliveryActivityIdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "ListDeliveryActivityQuery": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "walletId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "retrying",
+              "delivered",
+              "quarantined",
+              "terminal_failure",
+              "suppressed",
+              "skipped",
+              "pending",
+              "in_progress",
+              "failed",
+              "exhausted"
+            ]
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit"
         ],
         "additionalProperties": false
       }
@@ -1349,6 +1427,10 @@
     {
       "name": "webhooks",
       "description": "Custom webhook alert endpoint management"
+    },
+    {
+      "name": "notifications",
+      "description": "Notification preferences and workspace-scoped delivery activity history"
     },
     {
       "name": "dead-letters",

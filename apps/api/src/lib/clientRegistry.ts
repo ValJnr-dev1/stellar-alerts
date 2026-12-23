@@ -21,12 +21,15 @@ export type RealtimeMessageType =
   | 'connection'
   | 'delivery'
   | 'token_expiring'
-  | 'token_expired';
+  | 'token_expired'
+  | 'resync_required';
 
 export interface WebSocketMessage {
   type: RealtimeMessageType;
   payload: any;
   timestamp: string;
+  /** Replay cursor for persisted events (#1207). */
+  id?: string;
 }
 
 const SOCKET_OPEN = 1;
@@ -42,6 +45,8 @@ export interface ClientEntry {
    * message; restored verbatim when the client reconnects (re-auth).
    */
   subscriptions: Set<string>;
+  /** Messages discarded from `queue` since the last successful flush (#1207). */
+  dropped: number;
 }
 
 export class ClientRegistry {
@@ -50,7 +55,7 @@ export class ClientRegistry {
   constructor(private readonly maxQueueSize: number = DEFAULT_MAX_QUEUE_SIZE) {}
 
   register(userId: string, socket: RegistrySocket): ClientEntry {
-    const entry: ClientEntry = { socket, queue: [], subscriptions: new Set() };
+    const entry: ClientEntry = { socket, queue: [], subscriptions: new Set(), dropped: 0 };
     if (!this.clientsByUser.has(userId)) {
       this.clientsByUser.set(userId, new Set());
     }
@@ -101,14 +106,30 @@ export class ClientRegistry {
     entry.queue.push(message);
     if (entry.queue.length > this.maxQueueSize) {
       entry.queue.shift();
+      entry.dropped += 1;
     }
     this.flush(entry);
   }
 
   /** Re-attempts delivery of anything still queued for an entry; call after
-   * a socket transitions to OPEN (e.g. once auth/upgrade completes). */
+   * a socket transitions to OPEN (e.g. once auth/upgrade completes). Before
+   * queued messages, a client that lost messages to overflow is told to resume
+   * from its last cursor (#1207). */
   flush(entry: ClientEntry): void {
     if (entry.socket.readyState !== SOCKET_OPEN) return;
+    if (entry.dropped > 0) {
+      const notice: WebSocketMessage = {
+        type: 'resync_required',
+        payload: { reason: 'queue_overflow', dropped: entry.dropped },
+        timestamp: new Date().toISOString(),
+      };
+      try {
+        entry.socket.send(JSON.stringify(notice));
+        entry.dropped = 0;
+      } catch {
+        return;
+      }
+    }
     while (entry.queue.length > 0) {
       const next = entry.queue[0];
       try {

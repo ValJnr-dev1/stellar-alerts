@@ -3,8 +3,14 @@ import websocket from '@fastify/websocket';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { redis } from '../lib/redis';
 import { verifyToken, UserPayload } from '../utils/jwt';
-import { REALTIME_CHANNELS, RealtimeEnvelope } from '../lib/realtime';
+import { REALTIME_CHANNELS, RealtimeEnvelope, nextRealtimeEventId } from '../lib/realtime';
 import { ClientRegistry, WebSocketMessage } from '../lib/clientRegistry';
+import {
+  ReplayWindow,
+  ReplayWindowStats,
+  replayWindowOptionsFromEnv,
+} from '../lib/replay-window';
+import { resumeClientEntry, WsReplayEvent } from '../lib/realtime-resume';
 import { WsAuthManager, WsAuthEntry } from '../lib/ws-auth-manager';
 import { authenticateHook } from '../middleware/auth.middleware';
 
@@ -13,17 +19,24 @@ export type { WebSocketMessage } from '../lib/clientRegistry';
 declare module 'fastify' {
   interface FastifyInstance {
     broadcastToUser: (userId: string, message: WebSocketMessage) => void;
+    realtimeReplayStats: () => ReplayWindowStats;
   }
 }
 
 // Per-user SSE connections (tenant-isolated, authenticated)
 const sseClientsByUser = new Map<string, Set<FastifyReply>>();
 
+function firstQueryString(value: unknown): string | undefined {
+  if (Array.isArray(value)) return typeof value[0] === 'string' ? value[0] : undefined;
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
 export default fp(async (server: FastifyInstance) => {
   await server.register(websocket);
 
   const registry = new ClientRegistry();
   const authManager = new WsAuthManager();
+  const replayWindow = new ReplayWindow<WsReplayEvent>(replayWindowOptionsFromEnv());
 
   const subscriber =
     typeof (redis as { duplicate?: unknown })?.duplicate === 'function'
@@ -58,10 +71,21 @@ export default fp(async (server: FastifyInstance) => {
         const envelope = JSON.parse(message) as RealtimeEnvelope;
         if (!envelope?.userId) return;
 
+        const id = envelope.id ?? nextRealtimeEventId();
+        const replayEvent: WsReplayEvent = {
+          id,
+          userId: envelope.userId,
+          type: envelope.type,
+          payload: envelope.payload,
+          timestamp: envelope.timestamp,
+        };
+        if (!replayWindow.append(replayEvent)) return;
+
         registry.broadcastToUser(envelope.userId, {
           type: envelope.type,
           payload: envelope.payload,
           timestamp: envelope.timestamp,
+          id,
         });
       } catch (error) {
         server.log.error({ err: error }, '❌ Error processing realtime message');
@@ -72,6 +96,7 @@ export default fp(async (server: FastifyInstance) => {
   server.decorate('broadcastToUser', (userId: string, message: WebSocketMessage) => {
     registry.broadcastToUser(userId, message);
   });
+  server.decorate('realtimeReplayStats', () => replayWindow.stats());
 
   function extractUser(request: FastifyRequest): UserPayload | null {
     let user = request.user;
@@ -114,6 +139,11 @@ export default fp(async (server: FastifyInstance) => {
       payload: { status: 'connected' },
       timestamp: new Date().toISOString(),
     });
+
+    const requestedCursor = firstQueryString((request.query as { lastEventId?: unknown } | undefined)?.lastEventId);
+    if (requestedCursor) {
+      resumeClientEntry(registry, entry, replayWindow, userId, requestedCursor);
+    }
 
     const tokenExp = user.exp ?? 0;
 
@@ -186,6 +216,11 @@ export default fp(async (server: FastifyInstance) => {
             },
             timestamp: new Date().toISOString(),
           });
+          return;
+        }
+
+        if (message?.type === 'resume' && typeof message?.cursor === 'string') {
+          resumeClientEntry(registry, entry, replayWindow, userId, message.cursor);
           return;
         }
 

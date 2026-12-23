@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './AppShell';
 import { WorkspaceModeProvider, type WorkspaceSummary } from '@/lib/workspace-mode';
+import { NetworkProvider, STELLAR_NETWORK_STORAGE_KEY } from '@/lib/network-context';
 
 vi.mock('next/link', () => ({
   default: ({
@@ -86,6 +87,17 @@ const MULTI_EXP_WS: WorkspaceSummary = {
   membershipRole: 'owner',
   grantedExperiences: ['merchant', 'developer'],
   permissions: ['wallets:read', 'payments:read', 'analytics:read', 'webhooks:read'],
+};
+
+const PROJECT_WS: WorkspaceSummary = {
+  id: 'ws_project',
+  name: 'Protocol Watchers',
+  type: 'project',
+  status: 'active',
+  memberId: 'mem_3',
+  membershipRole: 'owner',
+  grantedExperiences: ['developer', 'soroban'],
+  permissions: ['wallets:read', 'payments:read', 'contracts:read'],
 };
 
 describe('AppShell navigation and permission-aware workspace UX', () => {
@@ -180,5 +192,46 @@ describe('AppShell navigation and permission-aware workspace UX', () => {
     expect(collapseBtn).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(collapseBtn);
     expect(collapseBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the Testnet/Mainnet network switcher only in Project workspaces and persists toggles', () => {
+    const { unmount } = render(
+      <WorkspaceModeProvider initialWorkspaces={[FREELANCER_WS]}>
+        <NetworkProvider>
+          <AppShell>
+            <div>Dashboard content</div>
+          </AppShell>
+        </NetworkProvider>
+      </WorkspaceModeProvider>,
+    );
+    expect(screen.queryByTestId('network-switcher')).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <WorkspaceModeProvider initialWorkspaces={[PROJECT_WS]}>
+        <NetworkProvider>
+          <AppShell>
+            <div>Dashboard content</div>
+          </AppShell>
+        </NetworkProvider>
+      </WorkspaceModeProvider>,
+    );
+
+    expect(screen.getByTestId('network-switcher')).toBeInTheDocument();
+    const testnetBtn = screen.getByTestId('network-switcher-testnet');
+    const mainnetBtn = screen.getByTestId('network-switcher-mainnet');
+    expect(testnetBtn).toHaveTextContent('TESTNET');
+    expect(mainnetBtn).toHaveTextContent('MAINNET');
+    expect(testnetBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(mainnetBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(testnetBtn);
+    expect(testnetBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(mainnetBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(window.localStorage.getItem(STELLAR_NETWORK_STORAGE_KEY)).toBe('testnet');
+
+    fireEvent.click(mainnetBtn);
+    expect(mainnetBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(window.localStorage.getItem(STELLAR_NETWORK_STORAGE_KEY)).toBe('public');
   });
 });

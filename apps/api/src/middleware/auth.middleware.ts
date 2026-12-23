@@ -2,6 +2,7 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { verifyToken, UserPayload } from '../utils/jwt';
 import { isTokenRevoked } from '../lib/tokenBlocklist';
 import { isFamilyRevoked } from '../lib/session-manager';
+import { redisCache } from '../lib/redis';
 import { AuthenticationError } from '../lib/errors';
 import { enterCausalContext } from '../lib/prisma-causal-router';
 import {
@@ -185,7 +186,19 @@ export async function authenticateToken(
     }
   }
 
-  request.authMethod = 'jwt';
+  // Check user-level SCIM deprovisioning revocation flag (#1147)
+  if (decoded.id) {
+    try {
+      const userRevoked = await redisCache.get(`auth:user_revoked:${decoded.id}`);
+      if (userRevoked !== null) {
+        throw new AuthenticationError('Account has been deprovisioned. Please contact your workspace administrator.', 'USER_DEPROVISIONED');
+      }
+    } catch (revErr: any) {
+      if (revErr instanceof AuthenticationError) throw revErr;
+      request.log.error(`[Auth] User revocation check failed: ${revErr.message}`);
+    }
+  }
+
   request.user = decoded;
 
   // Bind the authenticated user to the async request chain so every Prisma

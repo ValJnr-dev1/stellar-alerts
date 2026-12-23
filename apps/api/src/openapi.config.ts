@@ -21,6 +21,10 @@ import {
   simulationIdSchema,
   listSimulationsQuerySchema,
 } from './modules/simulation/simulation.schema';
+import {
+  deliveryActivityIdParamsSchema,
+  listDeliveryActivityQuerySchema,
+} from './modules/notifications/delivery-activity.schema';
 
 /**
  * The one envelope shape every thrown AppError (lib/errors.ts) is
@@ -71,6 +75,8 @@ export const openApiComponentSchemas = {
   AnalyzeSimulationInput: z.toJSONSchema(analyzeSimulationSchema),
   SimulationIdParams: z.toJSONSchema(simulationIdSchema),
   ListSimulationsQuery: z.toJSONSchema(listSimulationsQuerySchema),
+  DeliveryActivityIdParams: z.toJSONSchema(deliveryActivityIdParamsSchema),
+  ListDeliveryActivityQuery: z.toJSONSchema(listDeliveryActivityQuerySchema),
 };
 
 export const openApiOptions = {
@@ -86,6 +92,7 @@ export const openApiOptions = {
       { name: 'wallets', description: 'Watched Stellar wallet management' },
       { name: 'payments', description: 'Incoming payment history and summaries' },
       { name: 'webhooks', description: 'Custom webhook alert endpoint management' },
+      { name: 'notifications', description: 'Notification preferences and workspace-scoped delivery activity history' },
       { name: 'dead-letters', description: 'Inspection, replay and suppression of failed notification deliveries' },
       { name: 'webhook-sandbox', description: 'Sandbox replay of dead letters against a mock webhook receiver with response inspection' },
       { name: 'exports', description: 'Asynchronous CSV/PDF export jobs with progress and signed downloads' },

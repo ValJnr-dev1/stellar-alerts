@@ -1,4 +1,11 @@
 import * as StellarSdk from 'stellar-sdk';
+import {
+  ProviderPoolExhaustedError,
+  ProviderQuarantine,
+  ProviderQuarantineState,
+  classifySorobanConformance,
+  withProbeTimeout,
+} from './provider-conformance';
 
 export interface RpcProviderStats {
   url: string;
@@ -12,12 +19,26 @@ export interface RpcProviderStats {
   lastError: string | null;
 }
 
+interface RpcLedgerLike {
+  sequence?: number | string;
+  headerHash?: string;
+  id?: string;
+}
+
+interface RpcNetworkLike {
+  passphrase?: string;
+}
+
 export interface RpcQuorumOptions {
   endpoints?: string[];
   maxLagLedgers?: number;
   ewmaAlpha?: number;
   probeTimeoutMs?: number;
-  probe?: (url: string) => Promise<{ sequence: number; hash?: string }>;
+  probe?: (url: string) => Promise<{ sequence: number; hash?: string; passphrase?: string }>;
+  /** Network passphrase the providers must report. When unset the passphrase check is skipped (#1213). */
+  expectedPassphrase?: string;
+  /** Consecutive healthy probes before a quarantined provider is reinstated (#1213). */
+  recoveryProbes?: number;
 }
 
 export function splitRpcEndpoints(...values: Array<string | undefined>): string[] {
@@ -31,9 +52,13 @@ export class RpcQuorumPool {
   private readonly ewmaAlpha: number;
   private readonly probeTimeoutMs: number;
   private readonly probeFn?: RpcQuorumOptions['probe'];
+  private readonly expectedPassphrase?: string;
+  private readonly conformance: ProviderQuarantine;
 
   constructor(options: RpcQuorumOptions = {}) {
     this.endpoints = options.endpoints ?? [];
+    this.expectedPassphrase = options.expectedPassphrase;
+    this.conformance = new ProviderQuarantine(options.recoveryProbes ?? 2);
     this.maxLagLedgers = options.maxLagLedgers ?? 3;
     this.ewmaAlpha = options.ewmaAlpha ?? 0.2;
     this.probeTimeoutMs = options.probeTimeoutMs ?? 10_000;
@@ -108,11 +133,26 @@ export class RpcQuorumPool {
   }
 
   public getActiveNode(): string | null {
-    const candidates = this.endpoints
+    // Providers failing conformance probes receive no new requests (#1213).
+    const eligible = this.endpoints.filter((url) => !this.conformance.isExcluded(url));
+    if (eligible.length === 0) return null;
+    const candidates = eligible
       .map((url) => this.stats.get(url))
       .filter((s): s is RpcProviderStats => !!s && s.healthy && !s.quarantined)
       .sort((a, b) => b.ledgerSequence - a.ledgerSequence || a.ewmaLatencyMs - b.ewmaLatencyMs);
-    return candidates[0]?.url ?? this.endpoints.find((url) => !this.stats.get(url)?.quarantined) ?? null;
+    return candidates[0]?.url ?? eligible.find((url) => !this.stats.get(url)?.quarantined) ?? null;
+  }
+
+  /** Strict variant for callers that must not continue without a provider (#1213). */
+  public requireActiveNode(): string {
+    const url = this.getActiveNode();
+    if (!url) throw new ProviderPoolExhaustedError('RpcQuorumPool');
+    return url;
+  }
+
+  /** Per-provider conformance and quarantine state for health and metrics output (#1213). */
+  public conformanceSnapshot(): ProviderQuarantineState[] {
+    return this.conformance.snapshot();
   }
 
   public async probeAll(): Promise<RpcProviderStats[]> {
@@ -121,21 +161,39 @@ export class RpcQuorumPool {
       try {
         let sequence = 0;
         let hash: string | undefined;
+        let passphrase: string | undefined;
         if (this.probeFn) {
-          const result = await Promise.race([
-            this.probeFn(url),
-            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('RPC probe timeout')), this.probeTimeoutMs)),
-          ]);
+          const result = await withProbeTimeout(this.probeFn(url), this.probeTimeoutMs, 'RPC');
           sequence = result.sequence;
           hash = result.hash;
+          passphrase = result.passphrase;
         } else {
-          const server = new (StellarSdk as any).rpc.Server(url);
-          const latest = await server.getLatestLedger();
+          const server = new StellarSdk.rpc.Server(url);
+          const latest = await withProbeTimeout<RpcLedgerLike>(server.getLatestLedger(), this.probeTimeoutMs, 'RPC ledger');
           sequence = Number(latest.sequence ?? 0);
           hash = latest.headerHash ?? latest.id;
+          const network = await withProbeTimeout<RpcNetworkLike>(server.getNetwork(), this.probeTimeoutMs, 'RPC network');
+          passphrase = network?.passphrase;
+        }
+        const verdict = classifySorobanConformance({
+          passphrase,
+          expectedPassphrase: this.expectedPassphrase,
+          ledgerSequence: sequence,
+        });
+        this.conformance.record(url, { ...verdict, ledgerSequence: sequence, checkedAt: Date.now() });
+        if (verdict.status !== 'healthy') {
+          const stats = this.markFailure(url, verdict.reason ?? verdict.status);
+          stats.healthy = false;
+          return stats;
         }
         return this.markSuccess(url, sequence, hash ?? null, Date.now() - started);
       } catch (error) {
+        this.conformance.record(url, {
+          status: 'unreachable',
+          reason: error instanceof Error ? error.message : String(error),
+          ledgerSequence: 0,
+          checkedAt: Date.now(),
+        });
         return this.markFailure(url, error);
       }
     }).map(async (promise) => promise)).then((results) => {

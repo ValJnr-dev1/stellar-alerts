@@ -40,6 +40,7 @@
     "test:contributor-checks": "node --test tools/check-env-examples.test.mjs tools/check-secrets.test.mjs",
     "collections:export": "tsx scripts/export-collections.ts",
     "openapi:check:breaking": "tsx scripts/check-openapi-breaking-changes.ts",
+    "api:lifecycle:check": "tsx scripts/check-api-lifecycle.ts",
     "benchmark:stream": "tsx scripts/benchmark-stream.ts",
     "security:audit": "osv-scanner scan source -r . --config osv-scanner.toml",
     "check:migrations:zero-downtime": "tsx scripts/check-zero-downtime-migrations.ts",

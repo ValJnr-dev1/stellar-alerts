@@ -1,4 +1,21 @@
-import Fastify from "fastify";
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import { env } from './config/env';
+import prismaPlugin from './plugins/prisma';
+import metricsPlugin from './plugins/metrics';
+import { authRoutes } from './modules/auth/auth.routes';
+import { walletsRoutes } from './modules/wallets/wallets.routes';
+import { paymentsRoutes } from './modules/payments/payments.routes';
+import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
+import { walletSecurityTimelineRoutes } from './modules/stellar/wallet-security-timeline.routes';
+import { unifiedSearchRoutes } from './modules/search/unified-search.routes';
+import { openApiOptions } from './openapi.config';
+
+export { openApiComponentSchemas, openApiOptions } from './openapi.config';
+import Fastify, { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import multipart from "@fastify/multipart";
@@ -15,10 +32,12 @@ import { walletsRoutes } from "./modules/wallets/wallets.routes";
 import { paymentsRoutes } from "./modules/payments/payments.routes";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes";
 import { webhooksRoutes } from "./modules/webhooks/webhooks.routes";
+import { webhookTransformRoutes } from "./modules/webhooks/transform.routes";
 import { getWellKnownStellarAlertsMetadata } from "./modules/webhooks/ed25519-signer";
 import { accountRoutes } from "./modules/account/account.routes";
 import { registerSecurityHeaders } from "./middleware/security.middleware";
 import { registerCorrelation } from "./middleware/correlation.middleware";
+import { registerNetworkScope } from "./middleware/network-scope.middleware";
 import { sorobanStateRoutes } from "./modules/soroban-state/soroban-state.routes";
 import { wasmAnalyzerRoutes } from "./modules/wasm-analyzer/wasm-analyzer.routes";
 import { notificationsRoutes } from "./modules/notifications/notifications.routes";
@@ -34,11 +53,14 @@ import { exportsRoutes } from "./modules/exports/exports.routes";
 import { simulationRoutes } from "./modules/simulation/simulation.routes";
 import { adminRoutes } from "./modules/admin/admin.routes";
 import { auditRoutes } from "./modules/audit/audit.routes";
-import { breakGlassRoutes } from "./modules/secops/break-glass.routes";
-import { threatIntelRoutes } from "./modules/secops/threat-intel.routes";
-import { anchorRoutes } from "./modules/stellar/anchor.routes";
+import { corridorBenchmarkRoutes } from "./modules/merchant/corridor-benchmark.routes";
+import { merchantRefundRoutes } from "./modules/merchant/refund.routes";
+import { dataGovernanceRoutes } from "./modules/workspaces/data-governance.routes";
+import { oidcSsoRoutes } from "./modules/workspaces/oidc-sso.routes";
 import { openApiOptions } from "./openapi.config";
 import { loggerOptions } from "./lib/logger";
+import { horizonPool } from "./lib/horizon-pool";
+import { applyLifecycleHeaders, rewriteVersionAliasUrl } from "./lib/api-lifecycle";
 import { env } from "./config/env";
 import metricsPlugin from "./plugins/metrics";
 import degradedModePlugin from "./plugins/degraded-mode";
@@ -50,7 +72,11 @@ import { authTreeRoutes } from "./modules/soroban/auth-tree.routes";
 import { footprintContentionRoutes } from "./modules/soroban/footprint-contention.routes";
 import { protocolStatusRoutes } from "./modules/stellar/protocol-status.routes";
 import { preflightRoutes } from "./modules/soroban/preflight-sim.routes";
+import { contractMetaRoutes } from "./modules/soroban/contract-meta.routes";
+import { milestoneTrackerRoutes } from "./modules/freelancer/milestone-tracker.routes";
+import { sep8MonitorRoutes } from "./modules/stellar/sep8-monitor.routes";
 import { workspaceRoutes } from "./modules/workspaces/workspace.routes";
+import { diagnosticsRoutes } from "./modules/metrics/diagnostics.routes";
 import { settlementRoutes } from "./modules/merchant/settlement.routes";
 import { AdaptiveLoadShedder, loadShedderMiddleware } from "./middleware/load-shedder.middleware";
 
@@ -87,6 +113,10 @@ async function runDeepHealthCheck(
 export const buildApp = async () => {
   // Issue #19: Correlation IDs — read x-request-id header or generate a UUID
   const app = Fastify({
+    // Versioned namespace (#1208): /api/v1/<route> resolves to the unversioned route when no versioned route shadows it.
+    rewriteUrl(this: FastifyInstance, req) {
+      return rewriteVersionAliasUrl(this, req);
+    },
     logger: loggerOptions,
     requestIdLogLabel: "requestId",
     pluginTimeout: 30000,
@@ -174,7 +204,11 @@ export const buildApp = async () => {
   // than scoped to a plugin encapsulation boundary.
   await registerCorrelation(app);
   await registerSecurityHeaders(app);
+  // Issue #1084: validate X-Stellar-Network and attach the request network scope.
+  await registerNetworkScope(app);
   app.addHook('onRequest', loadShedderMiddleware(new AdaptiveLoadShedder()));
+  // Deprecation/Sunset/Link headers for declared lifecycle operations (#1208).
+  applyLifecycleHeaders(app);
 
   await app.register(rateLimit, {
     global: true,
@@ -246,16 +280,25 @@ export const buildApp = async () => {
     const status = allOk ? "ok" : "degraded";
     const statusCode = allOk ? 200 : 503;
 
-    return reply.code(statusCode).send({ status, checks });
+    // Per-provider conformance state from the Horizon probes (#1213). Additive: quarantined providers are not a degraded check by themselves.
+    return reply.code(statusCode).send({
+      status,
+      checks,
+      providers: { horizon: horizonPool.conformanceSnapshot() },
+    });
   });
 
   app.register(authRoutes);
   app.register(workspaceRoutes);
+  app.register(diagnosticsRoutes);
   app.register(settlementRoutes);
   app.register(walletsRoutes);
   app.register(paymentsRoutes);
   app.register(analyticsRoutes);
   app.register(webhooksRoutes);
+  app.register(walletSecurityTimelineRoutes);
+  app.register(unifiedSearchRoutes);
+  app.register(webhookTransformRoutes);
   app.register(accountRoutes);
   app.register(notificationsRoutes);
   app.register(alertRulesRoutes);
@@ -272,14 +315,10 @@ export const buildApp = async () => {
   app.register(wasmAnalyzerRoutes);
   app.register(adminRoutes);
   app.register(auditRoutes);
-  app.register(breakGlassRoutes);
-  app.register(threatIntelRoutes);
-  app.register(anchorRoutes);
-  app.register(abiRegistryRoutes);
-  app.register(authTreeRoutes);
-  app.register(footprintContentionRoutes);
-  app.register(protocolStatusRoutes);
-  app.register(preflightRoutes);
+  app.register(corridorBenchmarkRoutes);
+  app.register(merchantRefundRoutes);
+  app.register(dataGovernanceRoutes);
+  app.register(oidcSsoRoutes);
 
   return app;
 };

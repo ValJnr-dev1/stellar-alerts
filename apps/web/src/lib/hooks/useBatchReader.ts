@@ -7,6 +7,7 @@
 
 import { useMemo } from 'react';
 import { useSession } from 'next-auth/react';
+import { useNetwork } from '../network-context';
 import { WalletAdapter } from '../adapters/wallet.adapter';
 import { PaymentAdapter } from '../adapters/payment.adapter';
 import { BatchReader } from '../batch/batch-reader';
@@ -19,10 +20,11 @@ const DEFAULT_CACHE_TTL_MS = 30000; // 30 seconds
 
 export function useBatchReader(cacheTtlMs = DEFAULT_CACHE_TTL_MS) {
   const { data: session } = useSession();
+  const { getNetworkHeaders } = useNetwork();
 
   const batchReader = useMemo(() => {
     const getAuthHeaders = () => {
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = { ...getNetworkHeaders() };
       if (session && (session as any).accessToken) {
         headers['Authorization'] = `Bearer ${(session as any).accessToken}`;
       }
@@ -42,7 +44,7 @@ export function useBatchReader(cacheTtlMs = DEFAULT_CACHE_TTL_MS) {
       paymentAdapter,
       cacheTtlMs,
     });
-  }, [session, cacheTtlMs]);
+  }, [session, cacheTtlMs, getNetworkHeaders]);
 
   return batchReader;
 }

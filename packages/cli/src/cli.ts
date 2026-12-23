@@ -16,6 +16,8 @@ import { registerTopCommand } from './commands/top.js';
 import { registerValidateCommand } from './commands/validate.js';
 import { registerHistoryCommand } from './commands/history.js';
 import { registerWorkspaceCommands } from './commands/workspace.js';
+import { registerSyncCommand } from './commands/sync.js';
+import { registerRecordCommands } from './commands/record.js';
 import StreamTui from './tui/stream-tui.js';
 
 const program = new Command();
@@ -47,6 +49,8 @@ registerTopCommand(program);
 registerValidateCommand(program);
 registerHistoryCommand(program);
 registerWorkspaceCommands(program);
+registerSyncCommand(program);
+registerRecordCommands(program);
 
 // Health check command
 program

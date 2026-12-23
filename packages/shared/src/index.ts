@@ -165,3 +165,5 @@ export function extractAvailableAssets(payments: PaymentDTO[]): string[] {
   });
   return ['ALL', ...Array.from(assets).sort()];
 }
+
+export type { DepartmentPeriod, DepartmentAssetTotal, DepartmentDigest } from './department-digest';

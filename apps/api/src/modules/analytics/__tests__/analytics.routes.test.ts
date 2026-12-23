@@ -14,6 +14,10 @@ vi.mock('../timeseries-rollup', () => ({
   timeSeriesRollupEngine: { query: mocks.query },
 }));
 
+vi.mock('../../../middleware/workspace-auth.middleware', () => ({ resolveWorkspaceContext: vi.fn(), requireWorkspacePermission: () => vi.fn() }));
+vi.mock('../department-digest.service', () => ({ DEPARTMENT_PERIODS: {}, departmentDigestService: {} }));
+vi.mock('../department-digest.store', () => ({ readDailyDepartmentDigest: vi.fn() }));
+
 import { analyticsRoutes } from '../analytics.routes';
 
 describe('analytics time-series route', () => {

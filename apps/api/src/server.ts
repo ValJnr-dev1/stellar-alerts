@@ -76,6 +76,16 @@ export const start = async () => {
     const grpcServer = createGrpcServer(50051);
     grpcServer.start();
 
+    // Startup and scheduled conformance probes for Horizon providers (#1213).
+    const { horizonPool } = await import('./lib/horizon-pool');
+    horizonPool.startHealthProbing();
+
+    // Ledger-referenced balance snapshots (#1209). Off unless BALANCE_SNAPSHOT_ENABLED=true.
+    if (process.env.BALANCE_SNAPSHOT_ENABLED === 'true') {
+      const { startBalanceSnapshotWorker } = await import('./workers/balance-snapshot.worker');
+      startBalanceSnapshotWorker();
+    }
+
     if (process.env.START_WORKER !== 'false') {
       const { runWatcher } = await import('./workers/watcher.worker');
       runWatcher().catch((err) =>

@@ -229,6 +229,7 @@ export class SimulationService {
       userId,
       ...(query.band !== undefined ? { band: query.band } : {}),
       ...(query.sourceAccount !== undefined ? { sourceAccount: query.sourceAccount } : {}),
+      ...(query.network !== undefined ? { network: query.network } : {}),
     };
 
     const [rows, total] = await Promise.all([

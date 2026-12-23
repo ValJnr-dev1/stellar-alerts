@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { InvoiceMatchBadge } from '@/components/payments/InvoiceMatchBadge';
 import { formatAssetAmount } from './currency';
 import { useCurrencyPreference } from './CurrencyPreference';
+import { useNetwork } from '@/lib/network-context';
 
 type InvoiceFilter = 'ALL' | 'TAGGED' | 'MISSING_MEMO';
 
@@ -23,6 +24,7 @@ export const PaymentTable: React.FC<PaymentTableProps> = ({
   onClearFilters,
 }) => {
   const { currency, rates } = useCurrencyPreference();
+  const { getExplorerUrl } = useNetwork();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAsset, setSelectedAsset] = useState('ALL');
   const [invoiceFilter, setInvoiceFilter] = useState<InvoiceFilter>('ALL');
@@ -405,7 +407,7 @@ export const PaymentTable: React.FC<PaymentTableProps> = ({
                     <td className="py-3.5 px-4 font-mono text-xs text-slate-400 whitespace-nowrap">
                       <span className="flex items-center gap-1.5">
                         <a
-                          href={`https://stellar.expert/explorer/testnet/tx/${payment.txHash}`}
+                          href={getExplorerUrl('tx', payment.txHash)}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`View transaction ${payment.txHash} on Stellar Explorer`}

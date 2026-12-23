@@ -5,8 +5,14 @@
 import crypto from 'node:crypto';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { notificationsController } from './notifications.controller';
+import { deliveryActivityController } from './delivery-activity.controller';
 import { telegramMiniAppController } from './telegram-miniapp.controller';
 import { authenticateHook } from '../../middleware/auth.middleware';
+import { idempotencyHooks } from '../../middleware/idempotency.middleware';
+import {
+  requireWorkspacePermission,
+  resolveWorkspaceContext,
+} from '../../middleware/workspace-auth.middleware';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { verifyEmailActionToken } from './signed-email-actions.service';
@@ -195,6 +201,48 @@ export async function notificationsRoutes(app: FastifyInstance) {
     '/notifications/test-ping',
     { preHandler: [authenticateHook] },
     notificationsController.sendTestPing.bind(notificationsController)
+  );
+
+  // Workspace-scoped Notification Delivery Activity Center (#1212)
+  const idempotent = idempotencyHooks();
+
+  app.get(
+    '/notifications/deliveries',
+    {
+      preHandler: [
+        authenticateHook,
+        resolveWorkspaceContext,
+        requireWorkspacePermission('payments:read'),
+      ],
+    },
+    deliveryActivityController.list.bind(deliveryActivityController)
+  );
+
+  app.get(
+    '/notifications/deliveries/:id',
+    {
+      preHandler: [
+        authenticateHook,
+        resolveWorkspaceContext,
+        requireWorkspacePermission('payments:read'),
+      ],
+    },
+    deliveryActivityController.getById.bind(deliveryActivityController)
+  );
+
+  app.post(
+    '/notifications/deliveries/:id/retry',
+    {
+      preValidation: idempotent.preValidation,
+      preHandler: [
+        authenticateHook,
+        resolveWorkspaceContext,
+        requireWorkspacePermission('payments:read', 'wallets:manage'),
+      ],
+      onSend: idempotent.onSend,
+      onResponse: idempotent.onResponse,
+    },
+    deliveryActivityController.retry.bind(deliveryActivityController)
   );
 
   // Telegram Mini App — real-time alert triage & filter tuning (#1006).

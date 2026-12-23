@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { HorizonPool } from '../horizon-pool';
+import { stellarNetwork } from '../../config/network';
 
 describe('HorizonPool Multi-Node Failover & Latency Probing (#640)', () => {
   const ENDPOINTS = [
@@ -36,7 +37,13 @@ describe('HorizonPool Multi-Node Failover & Latency Probing (#640)', () => {
         }),
       }),
     };
-    vi.spyOn(pool, 'getServer').mockReturnValue(serverMock as any);
+    const rootMock = {
+      root: vi.fn().mockResolvedValue({
+        network_passphrase: stellarNetwork.networkPassphrase,
+        _links: { ledgers: {}, payments: {} },
+      }),
+    };
+    vi.spyOn(pool, 'getServer').mockReturnValue({ ...serverMock, ...rootMock } as any);
 
     const stats = await pool.probeNode(ENDPOINTS[0]);
     expect(stats.healthy).toBe(true);

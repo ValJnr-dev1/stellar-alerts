@@ -17,6 +17,15 @@ import {
   getHorizonPagingToken,
   getHorizonTxHash,
 } from '../types/horizon';
+import {
+  HorizonRootLike,
+  ProviderConformanceResult,
+  ProviderPoolExhaustedError,
+  ProviderQuarantine,
+  ProviderQuarantineState,
+  classifyHorizonConformance,
+  withProbeTimeout,
+} from './provider-conformance';
 
 const log = createLogger({ module: 'HorizonPool' });
 
@@ -37,6 +46,10 @@ export interface HorizonPoolOptions {
   maxConsecutiveFailures?: number;
   requestTimeoutMs?: number;
   maxLagLedgers?: number;
+  /** Network passphrase every provider must advertise (#1213). Defaults to the configured network. */
+  expectedNetworkPassphrase?: string;
+  /** Consecutive healthy probes required before a quarantined provider is reinstated (#1213). */
+  recoveryProbes?: number;
 }
 
 export class HorizonPool {
@@ -48,6 +61,9 @@ export class HorizonPool {
   private readonly maxConsecutiveFailures: number;
   private readonly requestTimeoutMs: number;
   private readonly maxLagLedgers: number;
+  private readonly expectedPassphrase: string;
+  private readonly quarantine: ProviderQuarantine;
+  private readonly recoveryProbes: number;
 
   constructor(options: HorizonPoolOptions = {}) {
     this.endpoints = options.endpoints && options.endpoints.length > 0
@@ -58,6 +74,9 @@ export class HorizonPool {
     this.maxConsecutiveFailures = options.maxConsecutiveFailures ?? 2;
     this.requestTimeoutMs = options.requestTimeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS;
     this.maxLagLedgers = options.maxLagLedgers ?? 3;
+    this.expectedPassphrase = options.expectedNetworkPassphrase ?? stellarNetwork.networkPassphrase;
+    this.recoveryProbes = options.recoveryProbes ?? 2;
+    this.quarantine = new ProviderQuarantine(this.recoveryProbes);
 
     for (const url of this.endpoints) {
       this.nodeStats.set(url, {
@@ -84,7 +103,9 @@ export class HorizonPool {
   }
 
   /**
-   * Probe a single Horizon node for latency and current ledger height.
+   * Probe a single Horizon node for latency, ledger height and conformance:
+   * network passphrase, required links and ledger progression. Each probe makes
+   * two bounded requests (root document and a single latest ledger), never a history scan.
    */
   public async probeNode(url: string): Promise<HorizonNodeStats> {
     const stats = this.nodeStats.get(url) ?? {
@@ -102,25 +123,39 @@ export class HorizonPool {
     const start = Date.now();
 
     try {
-      const response = await server.ledgers().order('desc').limit(1).call();
+      const response = await withProbeTimeout(
+        server.ledgers().order('desc').limit(1).call(),
+        this.requestTimeoutMs,
+        'Horizon ledger',
+      );
       const latencyMs = Date.now() - start;
       const ledgerRecord = response.records?.[0];
       const ledgerHeight = ledgerRecord?.sequence ?? 0;
-      const ledgerHash = (ledgerRecord as any)?.hash ?? null;
+      const ledgerHash = (ledgerRecord as { hash?: string } | undefined)?.hash ?? null;
 
-      stats.healthy = true;
+      let root: HorizonRootLike | null = null;
+      let verdict: { status: ProviderConformanceResult['status']; reason: string | null };
+      try {
+        root = (await withProbeTimeout(server.root(), this.requestTimeoutMs, 'Horizon root')) as unknown as HorizonRootLike;
+        verdict = classifyHorizonConformance({
+          root,
+          expectedPassphrase: this.expectedPassphrase,
+          ledgerSequence: ledgerHeight,
+        });
+      } catch (rootErr: unknown) {
+        verdict = { status: 'unreachable', reason: rootErr instanceof Error ? rootErr.message : String(rootErr) };
+      }
+
       stats.latencyMs = latencyMs;
       stats.ledgerHeight = ledgerHeight;
-      (stats as HorizonNodeStats).ledgerHash = ledgerHash;
-      stats.consecutiveFailures = 0;
-      stats.lastError = null;
+      stats.ledgerHash = ledgerHash;
       stats.lastCheckedAt = Date.now();
-      this.nodeStats.set(url, stats);
+      this.recordConformance(url, stats, verdict.status, verdict.reason, ledgerHeight);
       return stats;
-    } catch (err: any) {
+    } catch (err: unknown) {
       const latencyMs = Date.now() - start;
-      const errMsg = err?.message || String(err);
-      const isRateLimit = err?.response?.status === 429 || errMsg.includes('429');
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isRateLimit = errMsg.includes('429');
 
       stats.consecutiveFailures += isRateLimit ? this.maxConsecutiveFailures : 1;
       if (stats.consecutiveFailures >= this.maxConsecutiveFailures) {
@@ -130,6 +165,12 @@ export class HorizonPool {
       stats.lastError = errMsg;
       stats.lastCheckedAt = Date.now();
       this.nodeStats.set(url, stats);
+      this.quarantine.record(url, {
+        status: 'unreachable',
+        reason: errMsg,
+        ledgerSequence: 0,
+        checkedAt: stats.lastCheckedAt,
+      });
 
       log.warn(
         { url, latencyMs, isRateLimit, error: errMsg },
@@ -137,6 +178,39 @@ export class HorizonPool {
       );
       return stats;
     }
+  }
+
+  private recordConformance(
+    url: string,
+    stats: HorizonNodeStats,
+    status: ProviderConformanceResult['status'],
+    reason: string | null,
+    ledgerSequence: number,
+  ): void {
+    const previous = this.quarantine.get(url);
+    const state: ProviderQuarantineState = this.quarantine.record(url, {
+      status,
+      reason,
+      ledgerSequence,
+      checkedAt: Date.now(),
+    });
+    stats.healthy = status === 'healthy' && !state.quarantined;
+    if (status === 'healthy') {
+      stats.consecutiveFailures = state.quarantined ? stats.consecutiveFailures : 0;
+      stats.lastError = state.quarantined ? `awaiting recovery probes (${state.consecutiveHealthy}/${this.recoveryProbes})` : null;
+    } else {
+      stats.consecutiveFailures += 1;
+      stats.lastError = reason;
+    }
+    this.nodeStats.set(url, stats);
+    if (previous?.status !== status || previous?.quarantined !== state.quarantined) {
+      log.warn({ url, status, reason, quarantined: state.quarantined }, 'Horizon provider conformance changed');
+    }
+  }
+
+  /** Per-provider conformance and quarantine state for health and metrics output (#1213). */
+  public conformanceSnapshot(): ProviderQuarantineState[] {
+    return this.quarantine.snapshot();
   }
 
   /**
@@ -210,17 +284,23 @@ export class HorizonPool {
    * If all are unhealthy, falls back to the lowest latency or primary node.
    */
   public getActiveNode(): string {
-    for (const url of this.endpoints) {
+    // Quarantined providers never receive new requests (#1213).
+    const eligible = this.endpoints.filter((url) => !this.quarantine.isExcluded(url));
+    if (eligible.length === 0) {
+      throw new ProviderPoolExhaustedError('HorizonPool');
+    }
+
+    for (const url of eligible) {
       const stats = this.nodeStats.get(url);
       if (stats && stats.healthy) {
         return url;
       }
     }
 
-    // Fallback: choose the node with fewest consecutive failures or first endpoint
-    let bestUrl = this.endpoints[0];
+    // Fallback: choose the node with fewest consecutive failures or first eligible endpoint
+    let bestUrl = eligible[0];
     let minFailures = Infinity;
-    for (const url of this.endpoints) {
+    for (const url of eligible) {
       const stats = this.nodeStats.get(url);
       const failures = stats?.consecutiveFailures ?? 0;
       if (failures < minFailures) {
@@ -256,7 +336,21 @@ export class HorizonPool {
     const connectToNextNode = () => {
       if (isClosed) return;
 
-      const nodeUrl = this.getActiveNode();
+      let nodeUrl: string;
+      try {
+        nodeUrl = this.getActiveNode();
+      } catch (exhaustedErr) {
+        // Every provider is quarantined: report it and retry until a recovery probe succeeds.
+        if (onError) onError(exhaustedErr, 'none');
+        else log.error({ err: exhaustedErr }, 'Horizon stream waiting for a healthy provider');
+        if (!reconnectTimeout && !isClosed) {
+          reconnectTimeout = setTimeout(() => {
+            reconnectTimeout = null;
+            connectToNextNode();
+          }, 1000);
+        }
+        return;
+      }
       const server = this.getServer(nodeUrl);
 
       log.info({ nodeUrl, publicKey, cursor: currentCursor }, 'Connecting Horizon stream');

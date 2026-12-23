@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { DepartmentBreakdownCard } from '@/components/dashboard/DepartmentBreakdownCard';
 import { WatcherForm } from '@/components/WatcherForm';
 import {
   DashboardGrid,
@@ -242,6 +243,8 @@ export default function DashboardPage() {
         <DeliveryToast delivery={latestDelivery} />
 
         <DashboardHeader />
+
+        <DepartmentBreakdownCard />
 
         {/* Clean Day-1 Above-the-Fold Grid: side-by-side welcome + Add Wallet form with zero nested boxes */}
         {isZeroWalletDayOne ? (
