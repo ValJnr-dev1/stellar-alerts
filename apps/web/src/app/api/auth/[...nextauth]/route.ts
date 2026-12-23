@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 
-type AuthUser = { accessToken?: string; id: string; name?: string | null; email?: string | null };
+type AuthUser = { accessToken?: string; id: string; workspaceId?: string; name?: string | null; email?: string | null };
 
 const nextAuthSecret = process.env.NEXTAUTH_SECRET || "development-fallback-secret-key-12345";
 
@@ -14,7 +14,7 @@ async function validateMagicLink(token: string): Promise<AuthUser | null> {
     const data = await res.json();
 
     if (data.success && data.token && data.user) {
-      return { id: data.user.id, name: data.user.email, email: data.user.email, accessToken: data.token } as AuthUser;
+      return { id: data.user.id, workspaceId: data.user.workspaceId, name: data.user.email, email: data.user.email, accessToken: data.token } as AuthUser;
     }
   } catch (e) {
     console.error('API Verification error', e);
@@ -34,6 +34,7 @@ async function validateDIDSession(token: string): Promise<AuthUser | null> {
     if (!data.success || !data.user) return null;
     return {
       id: data.user.id,
+      workspaceId: data.user.workspaces?.[0]?.id,
       name: data.user.email,
       email: data.user.email,
       accessToken: token,
@@ -72,6 +73,7 @@ const handler = NextAuth({
       if (user) {
         token.accessToken = (user as AuthUser).accessToken;
         token.id = user.id;
+        token.workspaceId = (user as AuthUser).workspaceId;
       }
       return token;
     },
@@ -80,6 +82,7 @@ const handler = NextAuth({
         session.accessToken = token.accessToken;
         if (session.user) {
           session.user.id = token.id;
+          session.user.workspaceId = token.workspaceId;
         }
       }
       return session;

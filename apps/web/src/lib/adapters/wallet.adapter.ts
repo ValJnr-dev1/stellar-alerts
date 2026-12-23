@@ -5,7 +5,7 @@
  * Each method represents a single RPC round-trip.
  */
 
-import { WalletDTO, walletDTOSchema } from '@stellar-alerts/shared';
+import { WalletDTO } from '@stellar-alerts/shared';
 import { ApiAdapter } from './api.adapter';
 
 export interface GetWalletsResponse {
@@ -16,14 +16,14 @@ export interface GetWalletsResponse {
 export class WalletAdapter extends ApiAdapter {
   async getWallets(): Promise<WalletDTO[]> {
     const response = await this.get<GetWalletsResponse>('/wallets');
-    return walletDTOSchema.array().parse(response.wallets);
+    return response.wallets;
   }
 
   async getWallet(walletId: string): Promise<WalletDTO> {
     const response = await this.get<{ success: boolean; wallet: WalletDTO }>(
       `/wallets/${walletId}`
     );
-    return walletDTOSchema.parse(response.wallet);
+    return response.wallet;
   }
 
   async createWallet(data: {
@@ -34,26 +34,7 @@ export class WalletAdapter extends ApiAdapter {
       '/wallets',
       data
     );
-    return walletDTOSchema.parse(response.wallet);
-  }
-
-  async updateWalletTags(walletId: string, tags: string[]): Promise<WalletDTO> {
-    const response = await this.patch<{ success: boolean; wallet: WalletDTO }>(
-      `/wallets/${walletId}/tags`,
-      { tags },
-    );
-    return walletDTOSchema.parse(response.wallet);
-  }
-
-  async updateWalletMetadata(
-    walletId: string,
-    metadata: { nickname?: string; colorHex?: string; tags?: string[] },
-  ): Promise<WalletDTO> {
-    const response = await this.patch<{ success: boolean; wallet: WalletDTO }>(
-      `/wallets/${walletId}/metadata`,
-      metadata,
-    );
-    return walletDTOSchema.parse(response.wallet);
+    return response.wallet;
   }
 
   async deleteWallet(walletId: string): Promise<void> {

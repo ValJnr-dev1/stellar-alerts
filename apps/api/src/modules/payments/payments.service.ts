@@ -148,24 +148,19 @@ export class PaymentsService {
           _count: { id: true },
         });
 
-        const totalReceived = Number(result._sum.amount || 0);
-        const paymentCount = result._count.id || 0;
-
+        const totalReceived = Number(result._sum.amount ?? 0);
+        const paymentCount = result._count.id ?? 0;
         const summary: {
           totalReceived: number;
           totalVolumeXLM: number;
-          paymentCount: number;
           totalPayments: number;
-          fiatConversion?: {
-            currency: string;
-            convertedTotal: number;
-            exchangeRate: number;
-          };
+          paymentCount: number;
+          fiatConversion?: { currency: string; convertedTotal: number; exchangeRate: number };
         } = {
           totalReceived,
           totalVolumeXLM: totalReceived,
-          paymentCount,
           totalPayments: paymentCount,
+          paymentCount,
         };
 
         if (fiatCurrency && isSupportedFiatCurrency(fiatCurrency)) {
@@ -217,7 +212,6 @@ export class PaymentsService {
    * Cross-Ledger Settlement Analytics aggregator combining Stellar Classic and Soroban streams.
    * Calculates combined daily volume, transaction count, and average payment size.
    */
-  // PR placeholder for issue #553 – cross‑ledger analytics
   async getCrossLedgerAnalytics(userId?: string, walletId?: string) {
     if (process.env.LOG_LEVEL === 'debug') {
       console.debug(

@@ -11,11 +11,17 @@ import {
   REALTIME_CHANNELS,
   type AlertStreamEvent,
 } from '../../lib/realtime';
+import {
+  DEFAULT_REPLAY_MAX_EVENTS,
+  ReplayWindow,
+  replayWindowOptionsFromEnv,
+  type ReplayResult,
+} from '../../lib/replay-window';
 
 const log = createLogger({ module: 'SseAlertStream' });
 
-/** 1,000 events per tenant is the bounded replay window from issue #1038. */
-export const MAX_REPLAY_EVENTS = 1000;
+/** 1,000 events per tenant is the default bounded replay window from issue #1038 (override with REALTIME_REPLAY_MAX_EVENTS). */
+export const MAX_REPLAY_EVENTS = DEFAULT_REPLAY_MAX_EVENTS;
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 
 const SSE_HEADERS: Record<string, string> = {
@@ -60,6 +66,11 @@ export function eventMatchesFilters(event: AlertStreamEvent, filters: StreamFilt
   return true;
 }
 
+/** Explicit signal that the Last-Event-ID is older than retention; the client must reload its state. */
+export function formatResyncFrame(oldestRetainedId: string | null): string {
+  return `event: resync-required\ndata: ${JSON.stringify({ oldestRetainedId })}\n\n`;
+}
+
 /** SSE wire format: id/event/data followed by a blank line. */
 export function formatAlertFrame(event: AlertStreamEvent): string {
   return [
@@ -71,45 +82,25 @@ export function formatAlertFrame(event: AlertStreamEvent): string {
   ].join('\n');
 }
 
-function parseEventId(id: string): { time: number; sequence: number } {
-  const [time, sequence] = id.split('-');
-  const parsedTime = Number(time);
-  const parsedSequence = Number(sequence);
-  return {
-    time: Number.isFinite(parsedTime) ? parsedTime : 0,
-    sequence: Number.isFinite(parsedSequence) ? parsedSequence : 0,
-  };
-}
-
-function compareEventIds(left: string, right: string): number {
-  const a = parseEventId(left);
-  const b = parseEventId(right);
-  return a.time - b.time || a.sequence - b.sequence;
-}
-
 /**
  * Per-tenant bounded replay buffer plus local fan-out. Cross-pod events arrive
  * through the Redis channel; ingest() de-duplicates the local copy that was
  * published in the same process.
  */
 export class AlertStreamHub {
-  private readonly buffers = new Map<string, AlertStreamEvent[]>();
+  private readonly window: ReplayWindow<AlertStreamEvent>;
   private readonly listeners = new Map<string, Set<(event: AlertStreamEvent) => void>>();
   private sequence = 0;
   private subscriber: Promise<void> | null = null;
 
+  constructor(options = replayWindowOptionsFromEnv()) {
+    this.window = new ReplayWindow<AlertStreamEvent>(options);
+  }
+
   /** Returns false for an already-buffered event, so Redis echo is harmless. */
   ingest(event: AlertStreamEvent): boolean {
     if (!event?.id || !event.userId) return false;
-
-    const buffer = this.buffers.get(event.userId) ?? [];
-    if (buffer.some((existing) => existing.id === event.id)) return false;
-
-    buffer.push(event);
-    if (buffer.length > MAX_REPLAY_EVENTS) {
-      buffer.splice(0, buffer.length - MAX_REPLAY_EVENTS);
-    }
-    this.buffers.set(event.userId, buffer);
+    if (!this.window.append(event)) return false;
 
     for (const listener of this.listeners.get(event.userId) ?? []) {
       try {
@@ -142,18 +133,24 @@ export class AlertStreamHub {
     };
   }
 
-  /** Every buffered event after Last-Event-ID, in original order. */
+  /** Every buffered event after Last-Event-ID, in original order. Expired cursors yield an empty list; use replayResult() to detect them. */
   replay(userId: string, lastEventId?: string): AlertStreamEvent[] {
-    const buffer = this.buffers.get(userId) ?? [];
-    if (!lastEventId) return [...buffer];
+    const result = this.replayResult(userId, lastEventId);
+    return result.status === 'events' ? result.events : [];
+  }
 
-    const exact = buffer.findIndex((event) => event.id === lastEventId);
-    if (exact >= 0) return buffer.slice(exact + 1);
-    return buffer.filter((event) => compareEventIds(event.id, lastEventId) > 0);
+  /** Like replay(), but reports resync-required when Last-Event-ID is older than the retained window (#1207). */
+  replayResult(userId: string, lastEventId?: string): ReplayResult<AlertStreamEvent> {
+    return this.window.replay(userId, lastEventId);
   }
 
   bufferedCount(userId: string): number {
-    return this.buffers.get(userId)?.length ?? 0;
+    return this.window.bufferedCount(userId);
+  }
+
+  /** Retention and eviction counters for health and metrics output. */
+  replayStats() {
+    return this.window.stats();
   }
 
   /** Starts the Redis bridge once; failures degrade to in-process fan-out. */
@@ -263,7 +260,13 @@ export async function handleAlertStream(
   };
 
   const unsubscribe = hub.subscribe(userId, send);
-  for (const event of hub.replay(userId, filters.lastEventId)) send(event);
+  const replayed = hub.replayResult(userId, filters.lastEventId);
+  if (replayed.status === 'resync-required') {
+    reply.raw.write(formatResyncFrame(replayed.oldestRetainedId));
+    for (const event of hub.replay(userId)) send(event);
+  } else {
+    for (const event of replayed.events) send(event);
+  }
 
   const heartbeat = setInterval(() => reply.raw.write(': heartbeat\n\n'), options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS);
   heartbeat.unref?.();

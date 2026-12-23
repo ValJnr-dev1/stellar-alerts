@@ -215,3 +215,21 @@ describe('GET /api/v1/alerts/stream handler (#1038)', () => {
     }
   });
 });
+
+describe('SSE resumable replay (#1207)', () => {
+  it('emits resync-required and then the retained events when Last-Event-ID has expired', async () => {
+    const hub = new AlertStreamHub({ maxEventsPerUser: 2, retentionMs: 60_000 });
+    for (let index = 1; index <= 4; index += 1) hub.ingest(event(`100-${index}`));
+
+    const req = request({}, '100-1');
+    const res = reply();
+    const pending = handleAlertStream(req.value, res.value, { hub, heartbeatMs: 60_000 });
+    req.close();
+    await pending;
+
+    const resync = res.writes.find((chunk) => chunk.startsWith('event: resync-required'));
+    expect(resync).toBe('event: resync-required\ndata: {"oldestRetainedId":"100-3"}\n\n');
+    expect(frames(res.writes).map((e) => e.id)).toEqual(['100-3', '100-4']);
+    expect(hub.replayStats()).toMatchObject({ buffered: 2, evicted: 2, maxEventsPerUser: 2 });
+  });
+});

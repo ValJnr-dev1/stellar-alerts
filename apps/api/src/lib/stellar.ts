@@ -27,16 +27,6 @@ export interface DecodedStellarAsset {
   assetIssuer: string | null;
 }
 
-export interface HorizonClaimableBalanceRecord {
-  id: string;
-  asset: string;
-  amount: string;
-  sponsor: string;
-  createdAt: string;
-  lastModifiedLedger: number;
-  claimants: Array<{ destination: string; predicate: unknown }>;
-}
-
 export interface SacTransfer {
   contractId: string;
   assetCode: string | null;
@@ -324,8 +314,6 @@ export const DEFAULT_HORIZON_ENDPOINTS = [
   ...stellarNetwork.horizonEndpoints,
 ];
 
-const STREAM_QUORUM_FALLBACK_MS = 1000;
-
 export class MultiNodeHorizonClient {
   public endpoints: string[];
   public servers: StellarSdk.Horizon.Server[];
@@ -389,56 +377,15 @@ export class MultiNodeHorizonClient {
     onMessage: (record: HorizonOperationRecord, nodeUrl: string) => Promise<void> | void,
     onError?: (error: unknown, nodeUrl: string) => void,
   ): () => void {
-    const pendingVotes = new Map<string, {
-      record: HorizonOperationRecord;
-      nodeUrl: string;
-      nodeIndexes: Set<number>;
-      timeout: NodeJS.Timeout;
-    }>();
-    const emittedPagingTokens = new Set<string>();
+    const seenPagingTokens = new Set<string>();
     const activeCloseFns: Array<() => void> = [];
-    const reconnectTimers = new Set<NodeJS.Timeout>();
-    const quorumSize = Math.floor(this.servers.length / 2) + 1;
-    let isClosed = false;
-
-    const emit = async (token: string) => {
-      const vote = pendingVotes.get(token);
-      if (!vote || emittedPagingTokens.has(token) || isClosed) return;
-
-      clearTimeout(vote.timeout);
-      pendingVotes.delete(token);
-      emittedPagingTokens.add(token);
-      if (emittedPagingTokens.size > 10000) {
-        const oldest = emittedPagingTokens.values().next().value;
-        if (oldest) emittedPagingTokens.delete(oldest);
-      }
-
-      try {
-        await onMessage(vote.record, vote.nodeUrl);
-      } catch (error: unknown) {
-        if (onError) onError(error, vote.nodeUrl);
-        else console.error(`[MultiNodeHorizon] Failed to process stream event from ${vote.nodeUrl}:`, error);
-      }
-    };
 
     this.servers.forEach((s, index) => {
-      let isNodeClosed = false;
-      let reconnectTimer: NodeJS.Timeout | null = null;
+      let isClosed = false;
       const nodeUrl = this.endpoints[index] || s.serverURL.toString();
 
-      const scheduleReconnect = () => {
-        if (isClosed || isNodeClosed || reconnectTimer) return;
-        const timer = setTimeout(() => {
-          reconnectTimers.delete(timer);
-          reconnectTimer = null;
-          connect();
-        }, 5000);
-        reconnectTimer = timer;
-        reconnectTimers.add(timer);
-      };
-
       const connect = () => {
-        if (isClosed || isNodeClosed) return;
+        if (isClosed) return;
         try {
           const closeStream = s
             .payments()
@@ -447,39 +394,37 @@ export class MultiNodeHorizonClient {
             .stream({
               onmessage: async (record: unknown) => {
                 const typedRecord = isHorizonOperationRecord(record) ? record : null;
-                if (!typedRecord) return;
-
-                const token = typedRecord.paging_token || typedRecord.transaction_hash;
-                if (!token || emittedPagingTokens.has(token)) return;
-
-                let vote = pendingVotes.get(token);
-                if (!vote) {
-                  vote = {
-                    record: typedRecord,
-                    nodeUrl,
-                    nodeIndexes: new Set<number>(),
-                    timeout: setTimeout(() => void emit(token), STREAM_QUORUM_FALLBACK_MS),
-                  };
-                  pendingVotes.set(token, vote);
+                const token = typedRecord?.paging_token || (typeof record === 'object' && record && 'id' in record ? String((record as Record<string, unknown>).id ?? '') : '') || (typeof record === 'object' && record && 'transaction_hash' in record ? String((record as Record<string, unknown>).transaction_hash ?? '') : '');
+                if (token && seenPagingTokens.has(token)) {
+                  return; // Deduplicate across concurrent multi-node SSE streams
                 }
-                vote.nodeIndexes.add(index);
-                if (vote.nodeIndexes.size >= quorumSize) await emit(token);
+                if (token) {
+                  seenPagingTokens.add(token);
+                  if (seenPagingTokens.size > 10000) {
+                    const first = seenPagingTokens.values().next().value;
+                    if (first) seenPagingTokens.delete(first);
+                  }
+                }
+                if (!typedRecord) {
+                  return;
+                }
+                await onMessage(typedRecord, nodeUrl);
               },
               onerror: (error: unknown) => {
                 if (onError) onError(error, nodeUrl);
-                else console.warn(`[MultiNodeHorizon] Stream node ${nodeUrl} failed:`, error);
-                scheduleReconnect();
+                // Reconnect failover worker connection for this specific node
+                setTimeout(() => {
+                  if (!isClosed) connect();
+                }, 5000);
               },
             }) as unknown as () => void;
 
           activeCloseFns.push(() => {
-            isNodeClosed = true;
+            isClosed = true;
             if (closeStream) closeStream();
           });
         } catch (err: unknown) {
           if (onError) onError(err, nodeUrl);
-          else console.warn(`[MultiNodeHorizon] Could not open stream to ${nodeUrl}:`, err);
-          scheduleReconnect();
         }
       };
 
@@ -487,11 +432,6 @@ export class MultiNodeHorizonClient {
     });
 
     return () => {
-      isClosed = true;
-      for (const vote of pendingVotes.values()) clearTimeout(vote.timeout);
-      pendingVotes.clear();
-      for (const timer of reconnectTimers) clearTimeout(timer);
-      reconnectTimers.clear();
       activeCloseFns.forEach((fn) => fn());
     };
   }
@@ -603,210 +543,6 @@ export const stellar = {
       return [];
     }
   },
-  // Newest operation paging token for an account, used to baseline a cursor.
-  // `ok: false` means Horizon could not be reached; `token: null` means the
-  // account has no operations yet.
-  async getLatestOperationPagingToken(
-    publicKey: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<{ ok: boolean; token: string | null }> {
-    if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
-      return { ok: false, token: null };
-    }
-    try {
-      const page = await withDeadline(
-        () => server.operations().forAccount(publicKey).order('desc').limit(1).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return { ok: true, token: page.records[0]?.paging_token ?? null };
-    } catch (error: any) {
-      console.warn(`[Stellar] Error fetching latest operation for ${publicKey}:`, error?.message || error);
-      return { ok: false, token: null };
-    }
-  },
-
-  // All operation types (not just payments) recorded after a paging token,
-  // oldest first. Used by the trustline sentinel, which needs change_trust,
-  // clawback and set_trust_line_flags records.
-  async getAccountOperationsSince(
-    publicKey: string,
-    cursor: string,
-    limit: number = 100,
-    options: { timeoutMs?: number; signal?: AbortSignal; includeTransactions?: boolean } = {},
-  ): Promise<{ ok: boolean; records: any[] }> {
-    if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
-      return { ok: false, records: [] };
-    }
-    try {
-      const page = await withDeadline(
-        () => {
-          const builder = server.operations().forAccount(publicKey).cursor(cursor).order('asc').limit(limit);
-          // Embeds each operation's transaction as `transaction_attr`.
-          return (options.includeTransactions ? builder.join('transactions') : builder).call();
-        },
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return { ok: true, records: page.records };
-    } catch (error: any) {
-      console.warn(`[Stellar] Error fetching operations for ${publicKey}:`, error?.message || error);
-      return { ok: false, records: [] };
-    }
-  },
-
-  // An account's data subentries as name -> base64 value; null if unavailable.
-  async getAccountDataEntries(
-    publicKey: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<Record<string, string> | null> {
-    if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
-      return null;
-    }
-    try {
-      const account = await withDeadline(
-        () => server.accounts().accountId(publicKey).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return (account.data_attr ?? {}) as Record<string, string>;
-    } catch (error: unknown) {
-      console.warn(
-        `[Stellar] Error fetching data entries for ${publicKey}:`,
-        error instanceof Error ? error.message : error,
-      );
-      return null;
-    }
-  },
-
-  async getTransactionMemo(hash: string) {
-    const transaction = await withDeadline(
-      () => server.transactions().transaction(hash).call(),
-      env.HORIZON_REQUEST_TIMEOUT_MS,
-      undefined,
-      'Horizon',
-    );
-    return { memo: transaction.memo, type: transaction.memo_type };
-  },
-
-  // Whether a transaction hash is on the ledger. Throws on anything but a 404,
-  // so a Horizon outage is never mistaken for "this transaction does not exist".
-  async isTransactionOnLedger(
-    hash: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<boolean> {
-    try {
-      await withDeadline(
-        () => server.transactions().transaction(hash).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return true;
-    } catch (error: unknown) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (error instanceof StellarSdk.NotFoundError || status === 404) return false;
-      throw error;
-    }
-  },
-
-  // Claimable balances an account is a claimant of (asset, amount and claimant list).
-  async getClaimableBalancesForClaimant(
-    publicKey: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<Array<{ id: string; claimants: string[]; assetCode: string; assetIssuer?: string; amount?: string }>> {
-    if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
-      return [];
-    }
-    try {
-      const page: any = await withDeadline(
-        () => (server.claimableBalances() as any).claimant(publicKey).limit(200).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return (page.records as any[]).map((record) => {
-        const [code, issuer] = String(record.asset ?? '').split(':');
-        return {
-          id: record.id,
-          claimants: (record.claimants ?? []).map((claimant: any) => claimant.destination),
-          assetCode: issuer ? code : 'XLM',
-          assetIssuer: issuer || undefined,
-          amount: record.amount,
-        };
-      });
-    } catch (error: any) {
-      console.warn(`[Stellar] Error fetching claimable balances for ${publicKey}:`, error?.message || error);
-      return [];
-    }
-  },
-
-  /**
-   * Claimable balances an account can claim, preserving each claimant's raw
-   * Horizon predicate tree (unconditional / abs_before / rel_before / not /
-   * and / or). `getClaimableBalancesForClaimant` intentionally flattens the
-   * claimant list, so this variant exists for the claimable-balance watcher,
-   * which needs the predicates to compute exact claim windows.
-   */
-  async getClaimableBalancesWithPredicates(
-    publicKey: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<HorizonClaimableBalanceRecord[]> {
-    if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
-      return [];
-    }
-    try {
-      const page: any = await withDeadline(
-        () => (server.claimableBalances() as any).claimant(publicKey).limit(200).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-
-      return (page.records as any[]).map((record) => ({
-        id: record.id,
-        asset: record.asset,
-        amount: record.amount,
-        sponsor: record.sponsor ?? '',
-        // Horizon does not expose a separate creation timestamp for claimable
-        // balances; `rel_before` is anchored to when the entry was last
-        // modified, which is the creation ledger for an unclaimed balance.
-        createdAt: record.last_modified_time ?? new Date().toISOString(),
-        lastModifiedLedger: record.last_modified_ledger ?? 0,
-        claimants: (record.claimants ?? []).map((claimant: any) => ({
-          destination: claimant.destination,
-          predicate: claimant.predicate,
-        })),
-      }));
-    } catch (error: any) {
-      console.warn(`[Stellar] Error fetching claimable balances for ${publicKey}:`, error?.message || error);
-      return [];
-    }
-  },
-
-  // Operations that touched a claimable balance. Horizon still serves these
-  // after the balance is claimed or clawed back.
-  async getClaimableBalanceOperations(
-    balanceId: string,
-    options: { timeoutMs?: number; signal?: AbortSignal } = {},
-  ): Promise<any[]> {
-    try {
-      const page: any = await withDeadline(
-        () => (server.operations() as any).forClaimableBalance(balanceId).order('desc').limit(20).call(),
-        options.timeoutMs ?? env.HORIZON_REQUEST_TIMEOUT_MS,
-        options.signal,
-        'Horizon',
-      );
-      return page.records;
-    } catch (error: any) {
-      console.warn(`[Stellar] Error fetching operations for claimable balance ${balanceId}:`, error?.message || error);
-      return [];
-    }
-  },
-
   // Helper to fetch recent payments for a given account
   async getRecentPayments(
     publicKey: string,

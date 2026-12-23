@@ -34,12 +34,6 @@
   "failOnVulnerabilitySeverities": ["CRITICAL", "HIGH"],
   "exceptions": [
     {
-      "package": "@types/methods",
-      "version": "1.1.4",
-      "license": "UNKNOWN",
-      "reason": "Legacy DefinitelyTyped package published without a license field in package-lock metadata. DefinitelyTyped definitions are MIT licensed."
-    },
-    {
       "package": "esprima",
       "version": "1.2.5",
       "license": "UNKNOWN",
@@ -68,6 +62,12 @@
       "version": "0.2.0",
       "license": "UNKNOWN",
       "reason": "Published without a `license` field. Upstream repository (unpkg/unpkg) declares MIT. Development-only dependency."
+    },
+    {
+      "package": "@types/methods",
+      "version": "1.1.4",
+      "license": "UNKNOWN",
+      "reason": "The DefinitelyTyped package omits SPDX metadata; the upstream DefinitelyTyped repository is licensed MIT."
     }
   ]
 }

@@ -1,13 +1,4 @@
 import React, { useState } from 'react';
-import { WalletAuthModal } from '../auth/WalletAuthModal';
-import {
-  RuleMutationChallenge,
-  SignedRuleMutation,
-  WalletSignerFn,
-  buildRuleChangeChallenge,
-} from '../../lib/wallet/signature-guard';
-import { RuleBuilderCanvas } from './RuleBuilderCanvas';
-import { toFlatRuleAST, type RuleTreeAST } from './ruleTree';
 
 export type RuleField = 'amount' | 'asset' | 'sender';
 export type RuleLogic = 'AND' | 'OR';
@@ -30,14 +21,7 @@ export interface RuleAST {
 }
 
 interface RuleBuilderProps {
-  onSave: (ast: RuleAST, headers?: Record<string, string>) => void;
-  requireWalletSignature?: boolean;
-  walletPublicKey?: string;
-  walletSigner?: WalletSignerFn;
-  verifyCryptographically?: boolean;
-  apiEndpoint?: string;
-  /** Receives a validated nested tree from the visual (Tree) mode. */
-  onTreeSave?: (ast: RuleTreeAST) => void;
+  onSave: (ast: RuleAST) => void;
 }
 
 const FIELD_LABELS: Record<RuleField, string> = {
@@ -96,22 +80,11 @@ export const validateConditions = (conditions: RuleCondition[]): Record<string, 
   return errors;
 };
 
-export const RuleBuilder: React.FC<RuleBuilderProps> = ({
-  onSave,
-  requireWalletSignature = false,
-  walletPublicKey = '',
-  walletSigner,
-  verifyCryptographically = false,
-  apiEndpoint,
-  onTreeSave,
-}) => {
-  const [mode, setMode] = useState<'flat' | 'tree'>('flat');
+export const RuleBuilder: React.FC<RuleBuilderProps> = ({ onSave }) => {
   const [logic, setLogic] = useState<RuleLogic>('AND');
   const [conditions, setConditions] = useState<RuleCondition[]>([makeCondition()]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<RuleAST | null>(null);
-  const [pendingAst, setPendingAst] = useState<RuleAST | null>(null);
-  const [activeChallenge, setActiveChallenge] = useState<RuleMutationChallenge | null>(null);
 
   const updateCondition = (id: string, updates: Partial<RuleCondition>) => {
     setConditions((prev) =>
@@ -147,60 +120,8 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
       logic,
       conditions: conditions.map(({ field, operator, value }) => ({ field, operator, value })),
     };
-
-    if (requireWalletSignature) {
-      if (!walletPublicKey) {
-        setErrors({ _root: 'Connect a Stellar wallet before modifying sensitive rules.' });
-        return;
-      }
-      const challenge = buildRuleChangeChallenge({
-        action: 'rule.save',
-        payload: ast,
-        publicKey: walletPublicKey,
-      });
-      setPendingAst(ast);
-      setActiveChallenge(challenge);
-      return;
-    }
-
     setPreview(ast);
     onSave(ast);
-  };
-
-  const handleTreeSave = (ast: RuleTreeAST) => {
-    onTreeSave?.(ast);
-    // A single AND/OR group of plain conditions also fits the flat endpoint.
-    const flat = toFlatRuleAST(ast);
-    if (flat) {
-      setPreview(flat);
-      onSave(flat);
-    }
-  };
-
-  const handleWalletConfirmed = async (
-    _signed: SignedRuleMutation,
-    headers: Record<string, string>
-  ) => {
-    if (!pendingAst) return;
-    if (apiEndpoint && typeof fetch === 'function') {
-      await fetch(apiEndpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
-        },
-        body: JSON.stringify(pendingAst),
-      });
-    }
-    setPreview(pendingAst);
-    onSave(pendingAst, headers);
-    setPendingAst(null);
-    setActiveChallenge(null);
-  };
-
-  const handleWalletCancelled = () => {
-    setPendingAst(null);
-    setActiveChallenge(null);
   };
 
   return (
@@ -234,32 +155,6 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2" role="group" aria-label="Builder mode">
-        {(['flat', 'tree'] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setMode(option)}
-            aria-pressed={mode === option}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-              mode === option ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {option === 'flat' ? 'List' : 'Visual tree'}
-          </button>
-        ))}
-      </div>
-
-      {mode === 'tree' && requireWalletSignature && (
-        <p className="text-sm text-amber-400" role="status">
-          Visual trees cannot be saved while a wallet signature is required. Use the list builder.
-        </p>
-      )}
-
-      {mode === 'tree' && !requireWalletSignature && <RuleBuilderCanvas onSave={handleTreeSave} />}
-
-      {mode === 'flat' && (
-        <>
       {errors._root && (
         <p className="text-sm text-red-400" role="alert">
           {errors._root}
@@ -361,18 +256,6 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
           </pre>
         </div>
       )}
-        </>
-      )}
-
-      <WalletAuthModal
-        isOpen={Boolean(activeChallenge)}
-        challenge={activeChallenge}
-        signer={walletSigner}
-        verifyCryptographically={verifyCryptographically}
-        onConfirm={handleWalletConfirmed}
-        onCancel={handleWalletCancelled}
-      />
     </div>
   );
 };
-

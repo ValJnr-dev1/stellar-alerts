@@ -1,60 +1,54 @@
 import { FastifyInstance } from 'fastify';
 import { alertRulesController } from './alert-rules.controller';
-import { rulesController } from '../rules/rules.controller';
-import { authenticate, requireScopes } from '../../middleware/rbac.middleware';
+import { authenticateHook } from '../../middleware/auth.middleware';
+import { resolveWorkspaceContext, requireWorkspacePermission } from '../../middleware/workspace-auth.middleware';
 
 export async function alertRulesRoutes(app: FastifyInstance) {
-  app.get(
-    '/rules/presets',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
-    alertRulesController.getPresets.bind(alertRulesController)
-  );
-
-  app.post(
-    '/alert-rules/backtest',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
-    rulesController.backtest.bind(rulesController)
-  );
-
   app.post(
     '/alert-rules',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.createRule.bind(alertRulesController)
   );
 
   app.get(
     '/alert-rules',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.getRules.bind(alertRulesController)
   );
 
   app.get(
     '/alert-rules/:id',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.getRule.bind(alertRulesController)
   );
 
   app.put(
     '/alert-rules/:id',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.updateRule.bind(alertRulesController)
   );
 
   app.delete(
     '/alert-rules/:id',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.deleteRule.bind(alertRulesController)
   );
 
   app.post(
     '/alert-rules/:id/toggle',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.toggleRuleActive.bind(alertRulesController)
   );
 
   app.post(
     '/alert-rules/migrate-legacy',
-    { preHandler: [authenticate, requireScopes('alerts:write')] },
+    { preHandler: [authenticateHook] },
     alertRulesController.migrateLegacy.bind(alertRulesController)
+  );
+
+  app.get(
+    '/alert-rules/:id/traces',
+    { preHandler: [authenticateHook, resolveWorkspaceContext, requireWorkspacePermission('rules:read')] },
+    alertRulesController.getDecisionTraces.bind(alertRulesController)
   );
 }

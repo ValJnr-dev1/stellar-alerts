@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
+
 /**
- * SEP-0001 `stellar.toml` verification (#981).
+ * SEP-0001 `stellar.toml` verification (#981) and normalized metadata snapshots (#1210).
  *
  * An asset is verified only when the link holds in **both** directions:
  *   1. the issuer account's on-chain `home_domain` names the domain, and
@@ -257,6 +259,113 @@ export interface Sep1Options {
 export const SEP1_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SEP1_FAILURE_TTL_MS = 5 * 60 * 1000;
 
+/**
+ * Explicit disclaimer attached to all SEP-1 metadata snapshots, API responses,
+ * and drift alerts so consumers never infer trust from a successful fetch.
+ */
+export const SEP1_UNVERIFIED_EXTERNAL_CONTENT_NOTICE =
+  'Unverified external content fetched from the issuer home_domain stellar.toml. A successful fetch is informational only and does not imply verification, endorsement, or trust.';
+
+export type Sep1RetrievalStatus = 'OK' | Exclude<Sep1Reason, 'VERIFIED'>;
+
+export interface NormalizedSep1Metadata {
+  assetCode: string;
+  issuer: string;
+  homeDomain: string;
+  organizationName: string | null;
+  organizationUrl: string | null;
+  organizationDescription: string | null;
+  assetName: string | null;
+  description: string | null;
+  conditions: string | null;
+  iconUrl: string | null;
+  status: string | null;
+  isAssetAnchored: boolean | null;
+  anchorAssetType: string | null;
+  anchorAsset: string | null;
+  redemptionInstructions: string | null;
+  attestationOfReserve: string | null;
+}
+
+export interface Sep1MetadataObservation {
+  assetCode: string;
+  issuer: string;
+  issuerDomain: string | null;
+  sourceUrl: string | null;
+  retrievalStatus: Sep1RetrievalStatus;
+  normalizedFields: NormalizedSep1Metadata | null;
+  contentHash: string | null;
+  errorMessage: string | null;
+  fetchedAt: number;
+  unverifiedExternalContent: true;
+  trustNotice: string;
+}
+
+function asOptionalBoolean(value: TomlValue | undefined): boolean | null {
+  return typeof value === 'boolean' ? value : null;
+}
+
+function asHttpsUrl(value: TomlValue | undefined): string | null {
+  const s = asString(value);
+  return s !== null && s.startsWith('https://') ? s.trim() : null;
+}
+
+function normalizeString(value: TomlValue | undefined): string | null {
+  const s = asString(value);
+  return s !== null ? s.trim() : null;
+}
+
+/**
+ * Produces a deterministic, normalized metadata object from a parsed `stellar.toml`
+ * document and its matching `[[CURRENCIES]]` entry.
+ */
+export function normalizeSep1Metadata(
+  assetCode: string,
+  issuer: string,
+  homeDomain: string,
+  toml: TomlTable,
+  listing: TomlTable,
+): NormalizedSep1Metadata {
+  const documentation =
+    typeof toml.DOCUMENTATION === 'object' &&
+    toml.DOCUMENTATION !== null &&
+    !Array.isArray(toml.DOCUMENTATION)
+      ? (toml.DOCUMENTATION as TomlTable)
+      : {};
+
+  return {
+    assetCode,
+    issuer,
+    homeDomain,
+    organizationName: normalizeString(documentation.ORG_NAME),
+    organizationUrl: asHttpsUrl(documentation.ORG_URL),
+    organizationDescription: normalizeString(documentation.ORG_DESCRIPTION),
+    assetName: normalizeString(listing.name) ?? assetCode,
+    description: normalizeString(listing.desc),
+    conditions: normalizeString(listing.conditions),
+    iconUrl: asHttpsUrl(listing.image),
+    status: normalizeString(listing.status),
+    isAssetAnchored: asOptionalBoolean(listing.is_asset_anchored),
+    anchorAssetType: normalizeString(listing.anchor_asset_type),
+    anchorAsset: normalizeString(listing.anchor_asset),
+    redemptionInstructions: normalizeString(listing.redemption_instructions),
+    attestationOfReserve: asHttpsUrl(listing.attestation_of_reserve),
+  };
+}
+
+/**
+ * Computes a deterministic SHA-256 content hash over canonicalized normalized
+ * SEP-1 metadata fields so key order or whitespace noise in TOML does not cause false drift.
+ */
+export function computeSep1MetadataHash(metadata: NormalizedSep1Metadata): string {
+  const sortedKeys = Object.keys(metadata).sort() as Array<keyof NormalizedSep1Metadata>;
+  const canonical: Record<string, unknown> = {};
+  for (const key of sortedKeys) {
+    canonical[key] = metadata[key];
+  }
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+}
+
 function asString(value: TomlValue | undefined): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
@@ -279,6 +388,106 @@ export class Sep1TomlCrawler {
     this.now = deps.now ?? Date.now;
     this.ttlMs = options.ttlMs ?? SEP1_CACHE_TTL_MS;
     this.failureTtlMs = options.failureTtlMs ?? SEP1_FAILURE_TTL_MS;
+  }
+
+  /**
+   * Fetches and normalizes SEP-1 metadata for a watched asset without caching,
+   * returning full source URL, retrieval status, normalized fields, content hash,
+   * and an explicit unverified-external-content notice.
+   */
+  async inspectAsset(code: string, issuer: string): Promise<Sep1MetadataObservation> {
+    const fetchedAt = this.now();
+    const fail = (
+      retrievalStatus: Exclude<Sep1RetrievalStatus, 'OK'>,
+      issuerDomain: string | null,
+      sourceUrl: string | null,
+      errorMessage: string,
+    ): Sep1MetadataObservation => ({
+      assetCode: code,
+      issuer,
+      issuerDomain,
+      sourceUrl,
+      retrievalStatus,
+      normalizedFields: null,
+      contentHash: null,
+      errorMessage,
+      fetchedAt,
+      unverifiedExternalContent: true,
+      trustNotice: SEP1_UNVERIFIED_EXTERNAL_CONTENT_NOTICE,
+    });
+
+    let homeDomain: string | null;
+    try {
+      homeDomain = await this.deps.getHomeDomain(issuer);
+    } catch (err) {
+      return fail(
+        'NO_HOME_DOMAIN',
+        null,
+        null,
+        err instanceof Error ? err.message : 'Unable to resolve issuer home_domain',
+      );
+    }
+    if (!homeDomain) {
+      return fail('NO_HOME_DOMAIN', null, null, 'Issuer account has no home_domain set');
+    }
+    if (!isSafeHomeDomain(homeDomain)) {
+      return fail('UNSAFE_HOME_DOMAIN', homeDomain, null, `Unsafe home_domain: ${homeDomain}`);
+    }
+
+    const sourceUrl = `https://${homeDomain}/.well-known/stellar.toml`;
+    let source: string;
+    try {
+      source = await this.deps.fetchToml(homeDomain);
+    } catch (err) {
+      return fail(
+        'TOML_UNAVAILABLE',
+        homeDomain,
+        sourceUrl,
+        err instanceof Error ? err.message : 'Failed to fetch stellar.toml',
+      );
+    }
+
+    let toml: TomlTable;
+    try {
+      toml = parseStellarToml(source);
+    } catch (err) {
+      return fail(
+        'TOML_INVALID',
+        homeDomain,
+        sourceUrl,
+        err instanceof Error ? err.message : 'Malformed stellar.toml',
+      );
+    }
+
+    const currencies = asTables(toml.CURRENCIES);
+    const listing = currencies.find((currency) => currency.code === code && currency.issuer === issuer);
+    if (!listing) {
+      const otherIssuer = currencies.some((currency) => currency.code === code);
+      return fail(
+        otherIssuer ? 'LISTED_FOR_OTHER_ISSUER' : 'NOT_LISTED',
+        homeDomain,
+        sourceUrl,
+        otherIssuer
+          ? `Asset ${code} is listed in ${sourceUrl} for a different issuer`
+          : `Asset ${code} is not listed in ${sourceUrl}`,
+      );
+    }
+
+    const normalizedFields = normalizeSep1Metadata(code, issuer, homeDomain, toml, listing);
+    const contentHash = computeSep1MetadataHash(normalizedFields);
+    return {
+      assetCode: code,
+      issuer,
+      issuerDomain: homeDomain,
+      sourceUrl,
+      retrievalStatus: 'OK',
+      normalizedFields,
+      contentHash,
+      errorMessage: null,
+      fetchedAt,
+      unverifiedExternalContent: true,
+      trustNotice: SEP1_UNVERIFIED_EXTERNAL_CONTENT_NOTICE,
+    };
   }
 
   /** Verifies one asset, from cache when a fresh result exists. Concurrent calls share one lookup. */

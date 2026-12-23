@@ -3,6 +3,7 @@ import { stellar } from '../../lib/stellar';
 import { redisCache } from '../../lib/redis';
 import { createLogger } from '../../lib/logger';
 import { deliverUserAlert, escapeTelegramHtml } from './alert-delivery';
+import { SEP1_UNVERIFIED_EXTERNAL_CONTENT_NOTICE } from './sep1-crawler.service';
 
 const log = createLogger({ module: 'AssetIssuerSentinel' });
 
@@ -327,7 +328,16 @@ export class AssetIssuerSentinel {
 }
 
 export function buildAssetIssuerWebhookPayload(alert: AssetIssuerAlert) {
-  return { event: 'asset_issuer.alert', ...alert };
+  return {
+    event: 'asset_issuer.alert',
+    ...alert,
+    ...(alert.eventType === 'HOME_DOMAIN_DRIFT'
+      ? {
+          unverifiedExternalContent: true,
+          trustNotice: SEP1_UNVERIFIED_EXTERNAL_CONTENT_NOTICE,
+        }
+      : {}),
+  };
 }
 
 export function buildAssetIssuerTelegramMessage(alert: AssetIssuerAlert): string {

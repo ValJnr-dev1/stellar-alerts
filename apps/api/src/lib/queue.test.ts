@@ -1,14 +1,8 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Job } from 'bullmq';
 
-vi.hoisted(() => {
-  process.env.TELEGRAM_BOT_TOKEN ||= 'test-telegram-bot-token';
-});
-
-const { MockQueueAdd, MockQueueGetFailed, MockQueueGetJobs, MockQueueEventsOn, MockWorker } = vi.hoisted(() => ({
+const { MockQueueAdd, MockQueueEventsOn, MockWorker } = vi.hoisted(() => ({
   MockQueueAdd: vi.fn().mockResolvedValue(true),
-  MockQueueGetFailed: vi.fn().mockResolvedValue([]),
-  MockQueueGetJobs: vi.fn().mockResolvedValue([]),
   MockQueueEventsOn: vi.fn(),
   MockWorker: vi.fn(function() {}),
 }));
@@ -40,24 +34,14 @@ vi.mock('ioredis', () => {
 
 vi.mock('./redis', async () => {
   const { default: Redis } = await import('ioredis');
-  return {
-    redis: new Redis(),
-    registerRedisCleanupTask: vi.fn(),
-    isRedisDegraded: vi.fn(() => false),
-    fallbackMemoryCache: {
-      get: vi.fn(() => null),
-      set: vi.fn(),
-      del: vi.fn(() => 0),
-      exists: vi.fn(() => false),
-    },
-  };
+  return { redis: new Redis() };
 });
 
 // We mock bullmq before importing queue
 vi.mock('bullmq', () => {
   return {
     Queue: vi.fn(function() {
-      return { add: MockQueueAdd, getFailed: MockQueueGetFailed, getJobs: MockQueueGetJobs };
+      return { add: MockQueueAdd };
     }),
     QueueEvents: vi.fn(function() {
       return { on: MockQueueEventsOn };
@@ -147,12 +131,11 @@ vi.mock('resend', () => {
   };
 });
 
-import { alertQueue, alertJobId, dlqQueue, paymentAlertWorkerProcessor, failedJobHandler, createRedisConnectionConfig, purgeDlqJobs, retryDlqJobs } from './queue';
+import { alertQueue, dlqQueue, paymentAlertWorkerProcessor, failedJobHandler, createRedisConnectionConfig } from './queue';
 import { prisma } from './prisma';
 import { dispatchWhatsAppAlert } from '../utils/whatsapp';
 import { dispatchDiscordAlert } from '../utils/discord';
 import { dispatchSlackAlert } from '../utils/slack';
-import { emailService } from '../services/email.service';
 
 describe('Queue DLQ routing', () => {
   beforeEach(() => {
@@ -160,31 +143,19 @@ describe('Queue DLQ routing', () => {
     mockRedisStore.clear();
   });
 
-  it('routes to DLQ queue and persists to DeadLetter table when job fails after 5 attempts (#539)', async () => {
+  it('routes to DLQ when job fails after max attempts', async () => {
     (Job.fromId as any).mockResolvedValue({
       attemptsMade: 5,
       opts: { attempts: 5 },
-      data: { txHash: 'test-tx', paymentId: 'pay-123' },
+      data: { txHash: 'test-tx' },
     });
 
     await failedJobHandler({ jobId: '123', failedReason: 'Test error' });
 
     expect(MockQueueAdd).toHaveBeenCalledWith(
       'dispatch-alert-failed',
-      { txHash: 'test-tx', paymentId: 'pay-123' },
+      { txHash: 'test-tx' },
       { jobId: 'dlq-123' }
-    );
-    expect(prisma.deadLetter.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          channel: 'queue',
-          jobId: '123',
-          attemptsMade: 5,
-          maxAttempts: 5,
-          failureReason: 'max_attempts_exceeded',
-          status: 'pending',
-        }),
-      })
     );
   });
   
@@ -198,72 +169,6 @@ describe('Queue DLQ routing', () => {
     await failedJobHandler({ jobId: '124', failedReason: 'Test error' });
 
     expect(MockQueueAdd).not.toHaveBeenCalled();
-    expect(prisma.deadLetter.create).not.toHaveBeenCalled();
-  });
-});
-
-describe('DLQ administrative helpers (#888)', () => {
-  it('retries a selected failed job and removes its DLQ copy', async () => {
-    const retry = vi.fn().mockResolvedValue(undefined);
-    const removeDlqCopy = vi.fn().mockResolvedValue(undefined);
-    (Job.fromId as any).mockImplementation(async (queue: any, id: string) => {
-      if (queue === alertQueue && id === 'job-1') return { id, retry };
-      if (queue === dlqQueue && id === 'dlq-job-1') {
-        return { id, data: { txHash: 'selected-tx' }, remove: removeDlqCopy };
-      }
-      return null;
-    });
-
-    const result = await retryDlqJobs({ ids: ['job-1'] });
-
-    expect(retry).toHaveBeenCalledOnce();
-    expect(removeDlqCopy).toHaveBeenCalledOnce();
-    expect(result).toMatchObject({ retriedCount: 1, failedCount: 0, retriedIds: ['job-1'] });
-  });
-
-  it('bulk retries failed jobs and waiting DLQ copies with payload preserved', async () => {
-    const retry = vi.fn().mockResolvedValue(undefined);
-    const dlqPayload = { txHash: 'dlq-tx', paymentId: 'pay-dlq' };
-    const removeDlqJob = vi.fn().mockResolvedValue(undefined);
-    MockQueueGetFailed.mockResolvedValue([{ id: 'job-2', retry }]);
-    MockQueueGetJobs.mockResolvedValue([{ id: 'dlq-job-3', data: dlqPayload, remove: removeDlqJob }]);
-
-    const result = await retryDlqJobs({ limit: 10 });
-
-    expect(retry).toHaveBeenCalledOnce();
-    expect(MockQueueAdd).toHaveBeenCalledWith(
-      'dispatch-alert',
-      dlqPayload,
-      expect.objectContaining({ jobId: expect.stringContaining('retry-dlq-job-3-') }),
-    );
-    expect(removeDlqJob).toHaveBeenCalledOnce();
-    expect(result.retriedCount).toBe(2);
-  });
-
-  it('purges only jobs inside the requested date range', async () => {
-    const oldTimestamp = Date.now() - 48 * 60 * 60 * 1000;
-    const recentTimestamp = Date.now();
-    const removeOld = vi.fn().mockResolvedValue(undefined);
-    const removeRecent = vi.fn().mockResolvedValue(undefined);
-    const removeDlqOld = vi.fn().mockResolvedValue(undefined);
-    MockQueueGetFailed.mockResolvedValue([
-      { id: 'old-job', timestamp: oldTimestamp, remove: removeOld },
-      { id: 'recent-job', timestamp: recentTimestamp, remove: removeRecent },
-    ]);
-    MockQueueGetJobs.mockResolvedValue([
-      { id: 'dlq-old-job', timestamp: oldTimestamp, remove: removeDlqOld },
-    ]);
-
-    const result = await purgeDlqJobs({ olderThanDays: 1 });
-
-    expect(removeOld).toHaveBeenCalledOnce();
-    expect(removeDlqOld).toHaveBeenCalledOnce();
-    expect(removeRecent).not.toHaveBeenCalled();
-    expect(result).toEqual({ success: true, purgedCount: 2 });
-  });
-
-  it('requires a date range for purge', async () => {
-    await expect(purgeDlqJobs()).rejects.toThrow('Must specify a date range for DLQ purge');
   });
 });
 
@@ -687,91 +592,5 @@ describe('Slack Dispatcher Worker', () => {
     });
 
     expect(dispatchSlackAlert).not.toHaveBeenCalled();
-  });
-});
-
-describe('Email Dispatcher Worker via Resend (#535)', () => {
-  const emailJobData = {
-    paymentId: 'pay-email-1',
-    amount: '50',
-    asset: 'USDC',
-    fromAddress: 'GUSER123',
-    txHash: 'hash-email-1',
-    walletId: 'wallet-email-1',
-    receivedAt: new Date().toISOString(),
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('dispatches HTML payment receipt email via Resend when user has email configured', async () => {
-    const sendPaymentReceiptSpy = vi.spyOn(emailService, 'sendPaymentReceipt').mockResolvedValue({ id: 'resend-msg-1' });
-
-    (prisma.payment.findUnique as any).mockResolvedValue({
-      id: 'pay-email-1',
-      wallet: {
-        user: {
-          id: 'user-email-1',
-          email: 'recipient@example.com',
-          notifyPrefs: { emailEnabled: true },
-        },
-      },
-    });
-
-    await paymentAlertWorkerProcessor({ data: emailJobData });
-
-    expect(sendPaymentReceiptSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipientEmail: 'recipient@example.com',
-        emailEnabled: true,
-      }),
-      expect.objectContaining({
-        paymentId: 'pay-email-1',
-        txHash: 'hash-email-1',
-        amount: '50',
-        asset: 'USDC',
-        fromAddress: 'GUSER123',
-      })
-    );
-  });
-
-  it('skips email dispatch when emailEnabled is false', async () => {
-    const sendPaymentReceiptSpy = vi.spyOn(emailService, 'sendPaymentReceipt').mockResolvedValue({ skipped: true });
-
-    (prisma.payment.findUnique as any).mockResolvedValue({
-      id: 'pay-email-1',
-      wallet: {
-        user: {
-          id: 'user-email-1',
-          email: 'recipient@example.com',
-          notifyPrefs: { emailEnabled: false },
-        },
-      },
-    });
-
-    await paymentAlertWorkerProcessor({ data: emailJobData });
-
-    expect(sendPaymentReceiptSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipientEmail: 'recipient@example.com',
-        emailEnabled: false,
-      }),
-      expect.any(Object)
-    );
-  });
-});
-
-describe('alertJobId (#1159)', () => {
-  it('keeps the historical payment-<txHash> id for ordinary payment alerts', () => {
-    expect(alertJobId({ txHash: 'abc', walletId: 'w1' })).toBe('payment-abc');
-  });
-
-  it('gives typed alerts their own id so BullMQ does not drop them as duplicates', () => {
-    const id = alertJobId({ txHash: 'abc', walletId: 'w1', alertType: 'THREAT_INTEL_MATCH' });
-    expect(id).toBe('threat_intel_match-w1-abc');
-    expect(id).not.toBe(alertJobId({ txHash: 'abc', walletId: 'w1' }));
-    expect(alertJobId({ txHash: 'abc', walletId: 'w2', alertType: 'THREAT_INTEL_MATCH' })).not.toBe(id);
-    expect(id).not.toContain(':');
   });
 });

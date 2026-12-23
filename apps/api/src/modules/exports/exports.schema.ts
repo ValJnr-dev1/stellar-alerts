@@ -45,9 +45,3 @@ export const downloadExportQuerySchema = z.object({
   expires: z.coerce.number().int().min(1),
   sig: z.string().min(1).max(128),
 });
-
-/** Query options for workspace-scoped accounting payment exports. */
-export const accountingExportQuerySchema = z.object({
-  format: z.enum(['quickbooks', 'xero', 'standard']).default('standard'),
-});
-export type AccountingExportQuery = z.infer<typeof accountingExportQuerySchema>;

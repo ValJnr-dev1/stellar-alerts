@@ -1,10 +1,6 @@
 import { createReadStream } from 'fs';
-import { env } from '../../config/env';
-import { prisma } from '../../lib/prisma';
-import { formatAccountingCsv } from './accounting-formats.service';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import {
-  accountingExportQuerySchema,
   createExportSchema,
   downloadExportQuerySchema,
   exportIdSchema,
@@ -20,60 +16,6 @@ function sendExportError(reply: FastifyReply, error: unknown) {
 }
 
 export class ExportsController {
-  /**
-   * Exports only payments belonging to the caller's resolved workspace.
-   * Workspace membership and exports:read are enforced by the route guard.
-   * The extra row detects oversized exports rather than silently truncating them.
-   */
-  async payments(request: FastifyRequest, reply: FastifyReply) {
-    const parsed = accountingExportQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid query', details: parsed.error.format() });
-    }
-
-    const workspaceId = (request as any).workspaceContext?.workspaceId;
-    if (!workspaceId) {
-      return reply.status(403).send({ error: 'WORKSPACE_CONTEXT_REQUIRED', message: 'An active workspace is required.' });
-    }
-
-    const payments = await prisma.payment.findMany({
-      where: { wallet: { workspaceId } },
-      orderBy: [{ receivedAt: 'asc' }, { id: 'asc' }],
-      take: env.EXPORT_MAX_ROWS + 1,
-      select: {
-        receivedAt: true,
-        amount: true,
-        asset: true,
-        memo: true,
-        fromAddress: true,
-        txHash: true,
-      },
-    });
-
-    if (payments.length > env.EXPORT_MAX_ROWS) {
-      return reply.status(413).send({
-        error: 'EXPORT_ROW_LIMIT_EXCEEDED',
-        message: `This export exceeds the ${env.EXPORT_MAX_ROWS} row limit. Narrow the export before trying again.`,
-      });
-    }
-
-    const csv = formatAccountingCsv(
-      payments.map((payment) => ({
-        ...payment,
-        amount: payment.amount.toString(),
-      })),
-      parsed.data.format,
-    );
-
-    const filename = `payments-${parsed.data.format}.csv`;
-    return reply
-      .header('Content-Type', 'text/csv; charset=utf-8')
-      .header('Content-Disposition', `attachment; filename="${filename}"`)
-      .header('Cache-Control', 'private, no-store')
-      .header('X-Content-Type-Options', 'nosniff')
-      .send(csv);
-  }
-
   async create(request: FastifyRequest, reply: FastifyReply) {
     const parsed = createExportSchema.safeParse(request.body ?? {});
     if (!parsed.success) {

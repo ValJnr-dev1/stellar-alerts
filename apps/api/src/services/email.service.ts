@@ -164,50 +164,6 @@ export class EmailService {
       this.classifyAndThrowError(err);
     }
   }
-
-  /**
-   * Dispatches a pre-rendered HTML/text email (e.g. daily digest reports).
-   *
-   * `unsubscribeHeaders` carries the RFC 8058 `List-Unsubscribe` /
-   * `List-Unsubscribe-Post` pair built by
-   * `signed-email-actions.service.ts#buildListUnsubscribeHeaders` (#1129).
-   * Optional, since not every raw email sent through this method is a
-   * recurring alert a recipient would want a one-click mute for (the
-   * reconciliation worker's internal ops emails, for one).
-   */
-  async sendRawEmail(params: {
-    to: string;
-    subject: string;
-    html: string;
-    text: string;
-    unsubscribeHeaders?: Record<string, string>;
-  }): Promise<{ id?: string }> {
-    if (!params.to || !params.to.includes('@')) {
-      throw new PermanentEmailError(`Invalid recipient email address: ${params.to}`);
-    }
-
-    try {
-      const { data, error } = await this.resend.emails.send({
-        from: this.fromAddress,
-        to: [params.to],
-        subject: params.subject,
-        html: params.html,
-        text: params.text,
-        headers: params.unsubscribeHeaders,
-      });
-
-      if (error) {
-        this.classifyAndThrowError(error);
-      }
-
-      return { id: data?.id };
-    } catch (err: unknown) {
-      if (err instanceof RetriableEmailError || err instanceof PermanentEmailError) {
-        throw err;
-      }
-      this.classifyAndThrowError(err);
-    }
-  }
 }
 
 export const emailService = new EmailService();

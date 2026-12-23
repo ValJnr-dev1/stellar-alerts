@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const prismaMock = vi.hoisted(() => ({
   payment: {
     findUnique: vi.fn(),
-    findFirst: vi.fn(),
     create: vi.fn(),
     createMany: vi.fn(),
   },
@@ -22,26 +21,12 @@ const prismaMock = vi.hoisted(() => ({
   },
 }));
 
-const deduplicationMock = vi.hoisted(() => ({
-  checkAndMarkDuplicate: vi.fn().mockResolvedValue({
-    isDuplicate: false,
-    wasNewlyAdded: true,
-    bloomFilterHit: false,
-    persistentStoreCheck: false,
-  }),
-  cleanupOldRecords: vi.fn().mockResolvedValue(0),
-}));
-
 vi.mock('../../lib/prisma', () => ({
   prisma: {
     ...prismaMock,
     wallet: { findMany: vi.fn() },
     $transaction: vi.fn((callback: (tx: typeof prismaMock) => unknown) => callback(prismaMock)),
   },
-}));
-
-vi.mock('../../lib/deduplicator', () => ({
-  deduplicationPipeline: deduplicationMock,
 }));
 
 vi.mock('../../lib/stellar', async (importOriginal) => {
@@ -54,7 +39,6 @@ vi.mock('../../lib/stellar', async (importOriginal) => {
     })),
     stellar: {
       server: {},
-      multiNode: { streamPaymentsMultiNode: vi.fn(() => vi.fn()) },
       getRecentPayments: vi.fn().mockResolvedValue([]),
       getPaymentsSince: vi.fn(),
       getPaymentsSinceResult: vi.fn(),
@@ -72,14 +56,6 @@ vi.mock('../../lib/lock', () => ({
   withWalletLock: vi.fn(async (_walletId: string, fn: () => Promise<any>) => fn()),
 }));
 
-vi.mock('../../lib/redlock', () => ({
-  distributedLockManager: {
-    acquireWalletLock: vi.fn().mockResolvedValue({ key: 'lock:test', value: 'token' }),
-    releaseWalletLock: vi.fn().mockResolvedValue(undefined),
-    releaseAll: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 vi.mock('../../lib/realtime', () => ({
   publishPaymentEvent: vi.fn().mockResolvedValue(undefined),
   publishDeliveryEvent: vi.fn().mockResolvedValue(undefined),
@@ -88,24 +64,8 @@ vi.mock('../../services/checksumChain.service', () => ({
   appendPaymentChecksum: vi.fn().mockResolvedValue(undefined),
 }));
 
-const threatIntelMock = vi.hoisted(() => ({
-  checkPaymentExposure: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../../modules/secops/threat-intel.service', () => ({
-  threatIntelService: threatIntelMock,
-}));
-
-// SAC metadata normally comes from Soroban RPC; pin it so the SAC-record path never touches the network.
-vi.mock('../../lib/soroban', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../lib/soroban')>();
-  return { ...actual, getSacMetadata: vi.fn().mockResolvedValue({ decimals: 7, symbol: 'XLM' }) };
-});
-
-import { Asset, StrKey } from 'stellar-sdk';
-import { stellarNetwork } from '../../config/network';
 import { prisma } from '../../lib/prisma';
 import { stellar } from '../../lib/stellar';
-import { withWalletLock } from '../../lib/lock';
 import { enqueuePaymentAlert } from '../../lib/queue';
 import {
   ensureCursor,
@@ -115,18 +75,8 @@ import {
   startHorizonSSEStream,
   processPaymentRecord,
   streamMetrics,
-  inspectSorobanCallGraph,
   type StreamConnector,
 } from '../watcher.worker';
-import { xdr, StrKey } from 'stellar-sdk';
-
-function resetPaymentFindFirstMock() {
-  let callCount = 0;
-  vi.mocked(prisma.payment.findFirst).mockImplementation(async () => {
-    callCount += 1;
-    return callCount % 2 === 0 ? ({ id: 'payment-1' } as any) : null;
-  });
-}
 
 const wallet = {
   id: 'wallet-1',
@@ -154,7 +104,6 @@ const outageResult = (lastError: string) => ({ records: [], allNodesFailed: true
 describe('Watcher ingestion cursor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetPaymentFindFirstMock();
     vi.mocked(prisma.payment.findUnique).mockResolvedValue({ id: 'payment-1' } as any);
     vi.mocked(prisma.payment.createMany).mockResolvedValue({ count: 1 } as any);
   });
@@ -163,14 +112,12 @@ describe('Watcher ingestion cursor', () => {
     it('creates a cursor record seeded from the latest paging token on first sight', async () => {
       vi.mocked(prisma.ingestionCursor.findUnique).mockResolvedValue(null as any);
       vi.mocked(stellar.getLatestPagingToken).mockResolvedValue('4000');
-      vi.mocked(prisma.ingestionCursor.upsert).mockResolvedValue({ pagingToken: '4000' } as any);
+      vi.mocked(prisma.ingestionCursor.create).mockResolvedValue({ pagingToken: '4000' } as any);
 
       const cursor = await ensureCursor(wallet);
 
-      expect(prisma.ingestionCursor.upsert).toHaveBeenCalledWith({
-        where: { walletId: wallet.id },
-        create: { walletId: wallet.id, pagingToken: '4000' },
-        update: {},
+      expect(prisma.ingestionCursor.create).toHaveBeenCalledWith({
+        data: { walletId: wallet.id, pagingToken: '4000' },
       });
       expect(cursor).toBe('4000');
     });
@@ -244,11 +191,6 @@ describe('Watcher ingestion cursor', () => {
       });
       expect(prisma.ingestionCursor.upsert).toHaveBeenCalledWith(
         expect.objectContaining({ update: expect.objectContaining({ pagingToken: toid(1001) }) }),
-      );
-      expect(withWalletLock).toHaveBeenCalledWith(
-        wallet.id,
-        expect.any(Function),
-        { retryCount: 3, retryDelayMs: 100 },
       );
     });
 
@@ -334,7 +276,6 @@ describe('Watcher ingestion cursor', () => {
 describe('handleStreamRecord (live SSE message handler)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetPaymentFindFirstMock();
     vi.mocked(prisma.payment.findUnique).mockResolvedValue({ id: 'payment-1' } as any);
     vi.mocked(prisma.payment.createMany).mockResolvedValue({ count: 1 } as any);
   });
@@ -366,7 +307,6 @@ describe('Horizon SSE stream lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-    resetPaymentFindFirstMock();
     vi.mocked(prisma.payment.findUnique).mockResolvedValue({ id: 'payment-1' } as any);
     vi.mocked(prisma.payment.createMany).mockResolvedValue({ count: 1 } as any);
     vi.mocked(prisma.ingestionCursor.findUnique).mockResolvedValue({ pagingToken: '4200' } as any);
@@ -404,29 +344,10 @@ describe('Horizon SSE stream lifecycle', () => {
     close();
   });
 
-  it('uses the multi-node Horizon cluster for its default connector', async () => {
-    const closeStream = vi.fn();
-    vi.mocked(stellar.multiNode.streamPaymentsMultiNode).mockReturnValue(closeStream);
-
-    const close = await startHorizonSSEStream(wallet);
-
-    expect(stellar.multiNode.streamPaymentsMultiNode).toHaveBeenCalledWith(
-      wallet.publicKey,
-      '4200',
-      expect.any(Function),
-    );
-    close();
-    expect(closeStream).toHaveBeenCalledTimes(1);
-  });
-
   it('automatically reconnects after a network drop', async () => {
     const { connector, connections } = makeConnector();
 
-    const close = await startHorizonSSEStream(wallet, {
-      connector,
-      reconnectDelayMs: 10,
-      reconnectRandom: () => 1,
-    });
+    const close = await startHorizonSSEStream(wallet, { connector, reconnectDelayMs: 10 });
     expect(connections).toHaveLength(1);
 
     // Simulate the underlying EventSource dropping.
@@ -435,9 +356,7 @@ describe('Horizon SSE stream lifecycle', () => {
     // The broken connection is torn down immediately...
     expect(connections[0].close).toHaveBeenCalledTimes(1);
 
-    // ...and a fresh stream is opened after the backoff delay. With
-    // reconnectRandom pinned to 1 the Full Jitter delay equals the old
-    // uncapped exponential value, so the existing timing assertion holds.
+    // ...and a fresh stream is opened after the backoff delay.
     await vi.advanceTimersByTimeAsync(10);
     expect(connections).toHaveLength(2);
 
@@ -451,7 +370,6 @@ describe('Horizon SSE stream lifecycle', () => {
       connector,
       reconnectDelayMs: 10,
       maxReconnectAttempts: 2,
-      reconnectRandom: () => 1,
     });
     expect(connections).toHaveLength(1);
 
@@ -470,11 +388,7 @@ describe('Horizon SSE stream lifecycle', () => {
   it('close() cancels any pending reconnect', async () => {
     const { connector, connections } = makeConnector();
 
-    const close = await startHorizonSSEStream(wallet, {
-      connector,
-      reconnectDelayMs: 10,
-      reconnectRandom: () => 1,
-    });
+    const close = await startHorizonSSEStream(wallet, { connector, reconnectDelayMs: 10 });
     connections[0].handlers.onerror(new Error('drop'));
     close();
 
@@ -501,7 +415,6 @@ describe('Horizon SSE stream lifecycle', () => {
       connector,
       reconnectDelayMs: 10,
       maxReconnectDelayMs: 1000,
-      reconnectRandom: () => 1,
     });
     expect(connections).toHaveLength(1);
 
@@ -529,7 +442,6 @@ describe('Horizon SSE stream lifecycle', () => {
       connector,
       reconnectDelayMs: 10,
       maxReconnectDelayMs: 15,
-      reconnectRandom: () => 1,
     });
 
     // 1st drop: 10ms. 2nd drop would be 20ms uncapped, but is capped to 15ms.
@@ -542,45 +454,6 @@ describe('Horizon SSE stream lifecycle', () => {
     expect(connections).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(connections).toHaveLength(3);
-
-    close();
-  });
-
-  it('resets heartbeat timer on every chunk and reconnects upon silent TCP timeout expiration (#538)', async () => {
-    const { connector, connections } = makeConnector();
-    const close = await startHorizonSSEStream(wallet, {
-      connector,
-      reconnectDelayMs: 10,
-      heartbeatTimeoutMs: 30000,
-      reconnectRandom: () => 1,
-    });
-
-    expect(connections).toHaveLength(1);
-    const initialHeartbeatTimeouts = streamMetrics.heartbeatTimeouts;
-    const initialReconnects = streamMetrics.reconnects;
-
-    // Advance 25s (< 30s) — stream remains active, no reconnect
-    await vi.advanceTimersByTimeAsync(25000);
-    expect(connections).toHaveLength(1);
-    expect(connections[0].close).not.toHaveBeenCalled();
-
-    // A chunk/message arrives on the SSE stream; heartbeat timer resets
-    await connections[0].handlers.onmessage(paymentRecord('4201', 'hash-chunk-1'));
-    expect(connections).toHaveLength(1);
-
-    // Advance another 25s (total 50s from start, but 25s since chunk) — still no timeout
-    await vi.advanceTimersByTimeAsync(25000);
-    expect(connections).toHaveLength(1);
-    expect(connections[0].close).not.toHaveBeenCalled();
-
-    // Now advance 30s with silence (simulating silent TCP stream drop)
-    await vi.advanceTimersByTimeAsync(30000);
-
-    // Old stream was closed and reconnect triggered
-    expect(connections[0].close).toHaveBeenCalledTimes(1);
-    expect(connections).toHaveLength(2);
-    expect(streamMetrics.heartbeatTimeouts).toBe(initialHeartbeatTimeouts + 1);
-    expect(streamMetrics.reconnects).toBe(initialReconnects + 1);
 
     close();
   });
@@ -625,7 +498,6 @@ describe('processPaymentRecord — persisted AlertRule evaluator', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    resetPaymentFindFirstMock();
     vi.mocked(prisma.payment.findUnique).mockResolvedValue(null as any);
     vi.mocked(prisma.payment.findUnique)
       .mockResolvedValueOnce(null as any)
@@ -650,10 +522,9 @@ describe('processPaymentRecord — persisted AlertRule evaluator', () => {
     });
     expect(prisma.outboxEvent.createMany).toHaveBeenCalledWith({
       data: expect.arrayContaining([
-        expect.objectContaining({ eventType: 'payment.alert', aggregateId: 'payment-1', idempotencyKey: 'payment.alert:payment-1' }),
-        expect.objectContaining({ eventType: 'payment.realtime', aggregateId: 'payment-1', idempotencyKey: 'payment.realtime:payment-1' }),
+        expect.objectContaining({ eventType: 'payment.alert', aggregateId: 'payment-1' }),
+        expect.objectContaining({ eventType: 'payment.realtime', aggregateId: 'payment-1' }),
       ]),
-      skipDuplicates: true,
     });
     // The legacy filterRules gate must not run once AlertRule rows exist for the user.
     expect(prisma.notificationPreference.findUnique).not.toHaveBeenCalled();
@@ -671,7 +542,6 @@ describe('processPaymentRecord — persisted AlertRule evaluator', () => {
     expect(prisma.alertRuleDispatchLog.create).not.toHaveBeenCalled();
     expect(prisma.outboxEvent.createMany).toHaveBeenCalledWith({
       data: [expect.objectContaining({ eventType: 'payment.realtime', aggregateId: 'payment-1' })],
-      skipDuplicates: true,
     });
   });
 
@@ -684,34 +554,6 @@ describe('processPaymentRecord — persisted AlertRule evaluator', () => {
     await processPaymentRecord(userWallet, paymentRecord('6003', 'hash-below-threshold'));
 
     expect(enqueuePaymentAlert).not.toHaveBeenCalled();
-  });
-
-  it('checks both counterparties of a new payment against threat-intel feeds (#1159)', async () => {
-    await processPaymentRecord(userWallet, {
-      ...paymentRecord('6010', 'hash-threat-intel'),
-      to: wallet.publicKey,
-    } as any);
-
-    expect(threatIntelMock.checkPaymentExposure).toHaveBeenCalledWith(
-      expect.objectContaining({
-        walletId: 'wallet-1',
-        walletPublicKey: wallet.publicKey,
-        paymentId: 'payment-1',
-        txHash: 'hash-threat-intel',
-        fromAddress: 'GDQP2KPQGKIHYJGXNUIYOMHARUARCA7DJT5FO2FFOOKY3B2WSFMG4BVI',
-        toAddress: wallet.publicKey,
-        asset: 'XLM',
-      }),
-    );
-  });
-
-  it('keeps ingesting when the threat-intel check throws (#1159)', async () => {
-    threatIntelMock.checkPaymentExposure.mockRejectedValueOnce(new Error('redis exploded'));
-
-    await expect(
-      processPaymentRecord(userWallet, paymentRecord('6011', 'hash-threat-intel-error')),
-    ).resolves.toBeUndefined();
-    expect(enqueuePaymentAlert).toHaveBeenCalledTimes(1);
   });
 
   it('never matches an inactive AlertRule', async () => {
@@ -798,73 +640,3 @@ describe('processPaymentRecord — persisted AlertRule evaluator', () => {
   });
 });
 
-describe('inspectSorobanCallGraph (#725)', () => {
-  const CONTRACT = Buffer.alloc(32, 7);
-
-  function fnEvent(
-    kind: 'fn_call' | 'fn_return',
-    contractId: Buffer,
-    functionName: string,
-    data: xdr.ScVal,
-  ): xdr.DiagnosticEvent {
-    return new xdr.DiagnosticEvent({
-      inSuccessfulContractCall: true,
-      event: new xdr.ContractEvent({
-        ext: new xdr.ExtensionPoint(0),
-        contractId,
-        type: xdr.ContractEventType.diagnostic(),
-        body: new xdr.ContractEventBody(
-          0,
-          new xdr.ContractEventV0({
-            topics: [xdr.ScVal.scvSymbol(kind), xdr.ScVal.scvBytes(contractId), xdr.ScVal.scvSymbol(functionName)],
-            data,
-          }),
-        ),
-      }),
-    });
-  }
-
-  function metaXdr(diagnosticEvents: xdr.DiagnosticEvent[], withSoroban = true): string {
-    const v3 = new xdr.TransactionMetaV3({
-      ext: new xdr.ExtensionPoint(0),
-      txChangesBefore: [],
-      operations: [],
-      txChangesAfter: [],
-      sorobanMeta: withSoroban
-        ? new xdr.SorobanTransactionMeta({
-            ext: new xdr.SorobanTransactionMetaExt(0),
-            events: [],
-            returnValue: xdr.ScVal.scvVoid(),
-            diagnosticEvents,
-          })
-        : null,
-    });
-    return new xdr.TransactionMeta(3, v3).toXDR('base64');
-  }
-
-  it('reconstructs the call graph from a TransactionMetaV3 with diagnostic events', () => {
-    const meta = metaXdr([
-      fnEvent('fn_call', CONTRACT, 'swap', xdr.ScVal.scvVec([])),
-      fnEvent('fn_return', CONTRACT, 'swap', xdr.ScVal.scvVoid()),
-    ]);
-
-    const result = inspectSorobanCallGraph(meta);
-
-    expect(result).not.toBeNull();
-    expect(result!.roots).toHaveLength(1);
-    expect(result!.roots[0].functionName).toBe('swap');
-    expect(result!.roots[0].contractId).toBe(StrKey.encodeContract(CONTRACT));
-  });
-
-  it('returns null when the transaction has no Soroban meta', () => {
-    expect(inspectSorobanCallGraph(metaXdr([], false))).toBeNull();
-  });
-
-  it('returns null when the meta is not v3', () => {
-    expect(inspectSorobanCallGraph(new xdr.TransactionMeta(0, []).toXDR('base64'))).toBeNull();
-  });
-
-  it('returns null instead of throwing on malformed XDR', () => {
-    expect(inspectSorobanCallGraph('not-valid-xdr')).toBeNull();
-  });
-});

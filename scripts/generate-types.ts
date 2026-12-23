@@ -100,7 +100,7 @@ export async function run({
   if (check) {
     const existingTypes = await readExisting(targetFile);
     const existingOpenApi = await readExisting(openapiFile);
-    
+
     if (existingTypes === null || existingTypes !== generated) {
       console.error(
         `[generate-types] ${path.relative(process.cwd(), targetFile)} is out of date or does not exist. Run \`npm run generate:types\` and commit the result.`
@@ -145,4 +145,3 @@ if (process.argv[1] && (import.meta.url === pathToFileURL(process.argv[1]).href 
     process.exitCode = 1;
   });
 }
-

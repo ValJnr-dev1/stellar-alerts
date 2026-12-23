@@ -1,8 +1,4 @@
 import { prisma } from '../../lib/prisma';
-import {
-  TMA_INIT_DATA_MAX_AGE_SECONDS,
-  telegramInitDataReplayGuard,
-} from '../../utils/telegram-replay-guard';
 import { env } from '../../config/env';
 import {
   validateTelegramInitData,
@@ -142,16 +138,10 @@ export class TelegramMiniAppService {
   async authenticate(initData: string): Promise<MiniAppSession> {
     let data;
     try {
-      data = validateTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN, {
-        maxAgeSeconds: TMA_INIT_DATA_MAX_AGE_SECONDS,
-      });
+      data = validateTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN);
     } catch (err) {
       if (err instanceof TelegramInitDataError) throw err;
       throw new TelegramInitDataError('MALFORMED', (err as Error).message);
-    }
-
-    if (!telegramInitDataReplayGuard.accept(initData, data.auth_date, TMA_INIT_DATA_MAX_AGE_SECONDS)) {
-      throw new TelegramInitDataError('EXPIRED', 'initData has already been used');
     }
 
     if (!data.user?.id) {

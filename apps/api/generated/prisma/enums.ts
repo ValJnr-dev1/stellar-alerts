@@ -9,7 +9,30 @@
 * 🟢 You can import this file directly.
 */
 
+export const PlatformRole = {
+  user: 'user',
+  secops: 'secops',
+  platform_admin: 'platform_admin'
+} as const
+
+export type PlatformRole = (typeof PlatformRole)[keyof typeof PlatformRole]
 
 
-// This file is empty because there are no enums in the schema.
-export {}
+export const IncidentStatus = {
+  open: 'open',
+  investigating: 'investigating',
+  mitigated: 'mitigated',
+  resolved: 'resolved'
+} as const
+
+export type IncidentStatus = (typeof IncidentStatus)[keyof typeof IncidentStatus]
+
+
+export const IncidentSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  critical: 'critical'
+} as const
+
+export type IncidentSeverity = (typeof IncidentSeverity)[keyof typeof IncidentSeverity]

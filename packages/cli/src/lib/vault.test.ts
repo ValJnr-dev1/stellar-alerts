@@ -33,7 +33,7 @@ import { DEFAULT_SCRYPT_PARAMS } from './profile-types.js';
 const FAST_PARAMS = { N: 1024, r: 8, p: 1, keyLen: 32 };
 
 const TEST_PASSWORD = 'test-vault-password-123!';
-const WRONG_PASSWORD = 'wrong-password-xyz-999!';
+const WRONG_PASSWORD = 'test-wrong-password-xyz-999!';
 
 function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   return {
@@ -111,7 +111,7 @@ describe('vault – password handling', () => {
   });
 
   it('decrypts correctly with the exact password used to seal', async () => {
-    const password = 'c0mp!ex-P@ssw0rd-with-symbols-#42';
+    const password = 'test-c0mp!ex-P@ssw0rd-with-symbols-#42';
     const payload = makePayload();
     const sealed = await sealVault(payload, password, FAST_PARAMS);
     const decrypted = await openVault(sealed, password);
@@ -125,7 +125,7 @@ describe('vault – password handling', () => {
 
 describe('vault – security: secrets not in ciphertext', () => {
   it('does not expose the secret value in the vault JSON', async () => {
-    const secret = 'sk_super_secret_api_key_12345';
+    const secret = 'test-sk_super_secret_api_key_12345';
     const payload: VaultPayload = { version: 1, secrets: { prod: { apiKey: secret } } };
     const sealed = await sealVault(payload, TEST_PASSWORD, FAST_PARAMS);
     const serialized = JSON.stringify(sealed);

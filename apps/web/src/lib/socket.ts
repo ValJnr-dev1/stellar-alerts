@@ -27,25 +27,12 @@ export class StellarAlertsSocket {
   }
 
   private getDefaultUrl(): string {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
-    if (apiUrl) {
-      const normalized = apiUrl.replace(/\/+$/, '');
-      if (/^wss?:\/\//i.test(normalized)) {
-        return normalized.endsWith('/ws') ? normalized : `${normalized}/ws`;
-      }
-      if (/^https?:\/\//i.test(normalized)) {
-        const wsBase = normalized.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
-        return wsBase.endsWith('/ws') ? wsBase : `${wsBase}/ws`;
-      }
-      const protocol =
-        typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${protocol}//${normalized}/ws`;
-    }
     if (typeof window === 'undefined') {
       return 'ws://localhost:3001/ws';
     }
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}/ws`;
+    const host = process.env.NEXT_PUBLIC_API_URL || window.location.host;
+    return `${protocol}//${host}/ws`;
   }
 
   /**
@@ -102,8 +89,8 @@ export class StellarAlertsSocket {
         }
       };
 
-      this.ws.onerror = () => {
-        console.warn(`WebSocket connection error for ${this.url}`);
+      this.ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
         this.isConnecting = false;
       };
     } catch (error) {

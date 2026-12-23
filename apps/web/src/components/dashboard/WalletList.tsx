@@ -1,10 +1,5 @@
 import React from 'react';
 import { WalletDTO } from '@stellar-alerts/shared';
-import { AddressTruncate } from '@/components/common/AddressTruncate';
-import { CopyButton } from '@/components/ui/CopyButton';
-import { EmptyState } from '@/components/common/EmptyState';
-import { WalletTagSelector } from '@/components/wallets/WalletTagSelector';
-import { collectTags } from '@/lib/wallet-tags';
 
 interface WalletListProps {
   wallets: WalletDTO[];
@@ -12,10 +7,6 @@ interface WalletListProps {
   onSelectWallet: (id: string | null) => void;
   onRemoveWallet: (id: string) => void;
   onOpenAddModal: () => void;
-  onUpdateWalletMetadata?: (
-    id: string,
-    metadata: { nickname?: string; colorHex?: string; tags?: string[] },
-  ) => Promise<void> | void;
   isStreamConnected?: boolean;
 }
 
@@ -25,11 +16,8 @@ export const WalletList: React.FC<WalletListProps> = ({
   onSelectWallet,
   onRemoveWallet,
   onOpenAddModal,
-  onUpdateWalletMetadata,
   isStreamConnected = true,
 }) => {
-  const availableTags = collectTags(wallets);
-
   return (
     <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-xl shadow-xl mb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -72,13 +60,15 @@ export const WalletList: React.FC<WalletListProps> = ({
       </div>
 
       {wallets.length === 0 ? (
-        <EmptyState
-          variant="no-wallets"
-          title="No wallets registered yet"
-          description="Register a Stellar public key to start streaming its incoming payments and alerts."
-          action={{ label: 'Add your first wallet', onClick: onOpenAddModal }}
-          testId="wallets-empty-state"
-        />
+        <div className="p-8 text-center rounded-xl bg-slate-950/40 border border-slate-800/80">
+          <p className="text-slate-400 text-sm">No Stellar public wallets registered yet.</p>
+          <button
+            onClick={onOpenAddModal}
+            className="mt-3 text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors"
+          >
+            + Register your first Stellar public key
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <button
@@ -109,25 +99,9 @@ export const WalletList: React.FC<WalletListProps> = ({
                   <div className="font-semibold text-sm text-white truncate">
                     {wallet.label || 'Unnamed Wallet'}
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-slate-400 font-mono mt-1">
-                    <span className="truncate">
-                      <AddressTruncate value={wallet.publicKey} prefixChars={8} suffixChars={8} />
-                    </span>
-                    <CopyButton
-                      text={wallet.publicKey}
-                      label="Copy public key"
-                    />
+                  <div className="text-xs text-slate-400 font-mono mt-1 truncate">
+                    {wallet.publicKey.substring(0, 8)}...{wallet.publicKey.substring(48)}
                   </div>
-                  {onUpdateWalletMetadata ? (
-                    <WalletTagSelector
-                      wallet={wallet}
-                      availableTags={availableTags}
-                      onSave={(walletId, tags, colorHex) =>
-                        onUpdateWalletMetadata(walletId, { tags, colorHex })
-                      }
-                      className="mt-2"
-                    />
-                  ) : null}
                 </div>
                 <button
                   onClick={(e) => {

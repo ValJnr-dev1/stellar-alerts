@@ -1,12 +1,12 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { normalizeTransactionHash, type PaymentDTO } from '@stellar-alerts/shared';
+import { normalizeTransactionHash } from '@stellar-alerts/shared';
 import { generateTaxExportCsv } from '../../utils/tax-exporter';
 import { generateLedgerStatementPdf } from '../../utils/pdf-generator';
 import { generateTransactionReceiptPdf } from '../../utils/receipt-generator';
 import { prismaRead, prisma } from '../../lib/prisma';
 import { paymentsService } from './payments.service';
-import { addressPoisoningDetector } from '../security/address-poisoning.service';
+import { transactionInspectorService } from './transaction-inspector.service';
 import { CursorError, cursorSchema, limitSchema } from '../../utils/pagination';
 import { AuthenticationError, AuthorizationError, NotFoundError, ValidationError, zodValidationError } from '../../lib/errors';
 
@@ -48,7 +48,27 @@ const estimateFeeBodySchema = z.object({
   xdrEnvelope: z.string().min(1, 'xdrEnvelope is required'),
 });
 
+const transactionDetailParamsSchema = z.object({ txHash: z.string().min(1) });
+const transactionDetailQuerySchema = z.object({ workspaceId: z.string().min(1).optional() });
+
 export class PaymentsController {
+  async getTransactionDetail(request: FastifyRequest, reply: FastifyReply) {
+    if (!request.user) throw new AuthenticationError('User not authenticated');
+    const params = transactionDetailParamsSchema.safeParse(request.params);
+    if (!params.success) throw zodValidationError(params, 'Invalid transaction hash');
+    const query = transactionDetailQuerySchema.safeParse(request.query);
+    if (!query.success) throw zodValidationError(query, 'Invalid workspace');
+
+    const headerValue = request.headers['x-workspace-id'];
+    const workspaceId = query.data.workspaceId ?? (Array.isArray(headerValue) ? headerValue[0] : headerValue);
+    if (!workspaceId) throw new ValidationError('An active workspace is required.', undefined, 'WORKSPACE_REQUIRED');
+
+    const txHash = normalizeTransactionHash(params.data.txHash);
+    if (!txHash) throw new ValidationError('Invalid Stellar transaction hash.');
+    const transaction = await transactionInspectorService.getTransactionDetail(request.user.id, txHash, workspaceId);
+    return reply.send({ success: true, transaction });
+  }
+
   async getPayments(request: FastifyRequest, reply: FastifyReply) {
     const parsed = getPaymentsSchema.safeParse(request.query);
     if (!parsed.success) {
@@ -73,18 +93,7 @@ export class PaymentsController {
           cursor: parsed.data.cursor,
         },
       );
-      const quarantinedMap = await addressPoisoningDetector.getQuarantinedTransactions(
-        result.items.map((payment) => payment.txHash),
-      );
-      const payments: PaymentDTO[] = result.items.map((payment) => {
-        const securityWarning = quarantinedMap.get(payment.txHash);
-        return {
-          ...payment,
-          amount: payment.amount.toString(),
-          ...(securityWarning ? { isQuarantined: true, securityWarning } : {}),
-        };
-      });
-      return reply.send({ success: true, payments, pagination: result.pagination });
+      return reply.send({ success: true, payments: result.items, pagination: result.pagination });
     } catch (err) {
       if (err instanceof CursorError) {
         return reply.status(400).send({ error: 'Invalid cursor', message: err.message });
@@ -110,8 +119,7 @@ export class PaymentsController {
     return reply.send({ success: true, summary });
   }
 
-  // PR placeholder for issue #533 – payment summary endpoint
-  async getPaymentsSummary(request: FastifyRequest, reply: FastifyReply) {
+  getPaymentsSummary(request: FastifyRequest, reply: FastifyReply) {
     return this.getSummary(request, reply);
   }
 

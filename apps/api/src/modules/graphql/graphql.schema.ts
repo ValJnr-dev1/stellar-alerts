@@ -13,6 +13,14 @@ export const typeDefs = `#graphql
     receivedAt: String!
   }
 
+  type Wallet {
+    id: String!
+    address: String!
+    label: String
+    workspaceId: String
+    payments: [Payment!]!
+  }
+
   type SorobanEvent {
     id: String!
     contractId: String!
@@ -52,5 +60,7 @@ export const typeDefs = `#graphql
 
   type Query {
     health: String
+    wallets: [Wallet!]!
+    sorobanEvents(filter: SorobanEventFilter): [SorobanEvent!]!
   }
 `;

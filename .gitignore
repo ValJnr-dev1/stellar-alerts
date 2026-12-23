@@ -15,18 +15,14 @@ dev.db
 scripts/
 !scripts/dr-failover.ts
 !scripts/generate-types.ts
-!scripts/scan-staged-secrets.mjs
 !scripts/k6-load-test.js
 !scripts/verify-migrations.ts
 !scripts/verify-migrations.test.ts
 !scripts/verify-migrations-shadow.ts
 !scripts/verify-migrations-shadow.test.ts
-!scripts/check-zero-downtime-migrations.ts
-!scripts/check-zero-downtime-migrations.test.ts
 !scripts/security-audit.ts
 !scripts/release-report.ts
 !scripts/release-report.test.ts
-!scripts/export-collections.ts
 # Note: a `!scripts/<file>` negation cannot un-ignore a file inside an
 # already-excluded parent directory (git limitation) — every negated/tracked
 # one-off ops script above (k6-load-test.js included) is added with
@@ -52,7 +48,3 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
-
-# Python bytecode (SDK tests)
-__pycache__/
-*.pyc

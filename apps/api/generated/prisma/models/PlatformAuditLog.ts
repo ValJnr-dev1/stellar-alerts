@@ -26,27 +26,27 @@ export type AggregatePlatformAuditLog = {
 
 export type PlatformAuditLogMinAggregateOutputType = {
   id: string | null
-  actorUserId: string | null
+  actorId: string | null
+  actorRole: string | null
   action: string | null
-  targetType: string | null
   targetId: string | null
   createdAt: Date | null
 }
 
 export type PlatformAuditLogMaxAggregateOutputType = {
   id: string | null
-  actorUserId: string | null
+  actorId: string | null
+  actorRole: string | null
   action: string | null
-  targetType: string | null
   targetId: string | null
   createdAt: Date | null
 }
 
 export type PlatformAuditLogCountAggregateOutputType = {
   id: number
-  actorUserId: number
+  actorId: number
+  actorRole: number
   action: number
-  targetType: number
   targetId: number
   metadata: number
   createdAt: number
@@ -56,27 +56,27 @@ export type PlatformAuditLogCountAggregateOutputType = {
 
 export type PlatformAuditLogMinAggregateInputType = {
   id?: true
-  actorUserId?: true
+  actorId?: true
+  actorRole?: true
   action?: true
-  targetType?: true
   targetId?: true
   createdAt?: true
 }
 
 export type PlatformAuditLogMaxAggregateInputType = {
   id?: true
-  actorUserId?: true
+  actorId?: true
+  actorRole?: true
   action?: true
-  targetType?: true
   targetId?: true
   createdAt?: true
 }
 
 export type PlatformAuditLogCountAggregateInputType = {
   id?: true
-  actorUserId?: true
+  actorId?: true
+  actorRole?: true
   action?: true
-  targetType?: true
   targetId?: true
   metadata?: true
   createdAt?: true
@@ -157,11 +157,11 @@ export type PlatformAuditLogGroupByArgs<ExtArgs extends runtime.Types.Extensions
 
 export type PlatformAuditLogGroupByOutputType = {
   id: string
-  actorUserId: string | null
+  actorId: string
+  actorRole: string
   action: string
-  targetType: string | null
   targetId: string | null
-  metadata: runtime.JsonValue
+  metadata: runtime.JsonValue | null
   createdAt: Date
   _count: PlatformAuditLogCountAggregateOutputType | null
   _min: PlatformAuditLogMinAggregateOutputType | null
@@ -188,24 +188,22 @@ export type PlatformAuditLogWhereInput = {
   OR?: Prisma.PlatformAuditLogWhereInput[]
   NOT?: Prisma.PlatformAuditLogWhereInput | Prisma.PlatformAuditLogWhereInput[]
   id?: Prisma.StringFilter<"PlatformAuditLog"> | string
-  actorUserId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
+  actorId?: Prisma.StringFilter<"PlatformAuditLog"> | string
+  actorRole?: Prisma.StringFilter<"PlatformAuditLog"> | string
   action?: Prisma.StringFilter<"PlatformAuditLog"> | string
-  targetType?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
   targetId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
-  metadata?: Prisma.JsonFilter<"PlatformAuditLog">
+  metadata?: Prisma.JsonNullableFilter<"PlatformAuditLog">
   createdAt?: Prisma.DateTimeFilter<"PlatformAuditLog"> | Date | string
-  actor?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }
 
 export type PlatformAuditLogOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  actorUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  actorId?: Prisma.SortOrder
+  actorRole?: Prisma.SortOrder
   action?: Prisma.SortOrder
-  targetType?: Prisma.SortOrderInput | Prisma.SortOrder
   targetId?: Prisma.SortOrderInput | Prisma.SortOrder
-  metadata?: Prisma.SortOrder
+  metadata?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-  actor?: Prisma.UserOrderByWithRelationInput
 }
 
 export type PlatformAuditLogWhereUniqueInput = Prisma.AtLeast<{
@@ -213,22 +211,21 @@ export type PlatformAuditLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.PlatformAuditLogWhereInput | Prisma.PlatformAuditLogWhereInput[]
   OR?: Prisma.PlatformAuditLogWhereInput[]
   NOT?: Prisma.PlatformAuditLogWhereInput | Prisma.PlatformAuditLogWhereInput[]
-  actorUserId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
+  actorId?: Prisma.StringFilter<"PlatformAuditLog"> | string
+  actorRole?: Prisma.StringFilter<"PlatformAuditLog"> | string
   action?: Prisma.StringFilter<"PlatformAuditLog"> | string
-  targetType?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
   targetId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
-  metadata?: Prisma.JsonFilter<"PlatformAuditLog">
+  metadata?: Prisma.JsonNullableFilter<"PlatformAuditLog">
   createdAt?: Prisma.DateTimeFilter<"PlatformAuditLog"> | Date | string
-  actor?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }, "id">
 
 export type PlatformAuditLogOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  actorUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  actorId?: Prisma.SortOrder
+  actorRole?: Prisma.SortOrder
   action?: Prisma.SortOrder
-  targetType?: Prisma.SortOrderInput | Prisma.SortOrder
   targetId?: Prisma.SortOrderInput | Prisma.SortOrder
-  metadata?: Prisma.SortOrder
+  metadata?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.PlatformAuditLogCountOrderByAggregateInput
   _max?: Prisma.PlatformAuditLogMaxOrderByAggregateInput
@@ -240,98 +237,89 @@ export type PlatformAuditLogScalarWhereWithAggregatesInput = {
   OR?: Prisma.PlatformAuditLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.PlatformAuditLogScalarWhereWithAggregatesInput | Prisma.PlatformAuditLogScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"PlatformAuditLog"> | string
-  actorUserId?: Prisma.StringNullableWithAggregatesFilter<"PlatformAuditLog"> | string | null
+  actorId?: Prisma.StringWithAggregatesFilter<"PlatformAuditLog"> | string
+  actorRole?: Prisma.StringWithAggregatesFilter<"PlatformAuditLog"> | string
   action?: Prisma.StringWithAggregatesFilter<"PlatformAuditLog"> | string
-  targetType?: Prisma.StringNullableWithAggregatesFilter<"PlatformAuditLog"> | string | null
   targetId?: Prisma.StringNullableWithAggregatesFilter<"PlatformAuditLog"> | string | null
-  metadata?: Prisma.JsonWithAggregatesFilter<"PlatformAuditLog">
+  metadata?: Prisma.JsonNullableWithAggregatesFilter<"PlatformAuditLog">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PlatformAuditLog"> | Date | string
 }
 
 export type PlatformAuditLogCreateInput = {
   id?: string
+  actorId: string
+  actorRole: string
   action: string
-  targetType?: string | null
   targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
-  actor?: Prisma.UserCreateNestedOneWithoutPlatformAuditLogsInput
 }
 
 export type PlatformAuditLogUncheckedCreateInput = {
   id?: string
-  actorUserId?: string | null
+  actorId: string
+  actorRole: string
   action: string
-  targetType?: string | null
   targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
 }
 
 export type PlatformAuditLogUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  actorId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorRole?: Prisma.StringFieldUpdateOperationsInput | string
   action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  actor?: Prisma.UserUpdateOneWithoutPlatformAuditLogsNestedInput
 }
 
 export type PlatformAuditLogUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actorId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorRole?: Prisma.StringFieldUpdateOperationsInput | string
   action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type PlatformAuditLogCreateManyInput = {
   id?: string
-  actorUserId?: string | null
+  actorId: string
+  actorRole: string
   action: string
-  targetType?: string | null
   targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
 }
 
 export type PlatformAuditLogUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  actorId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorRole?: Prisma.StringFieldUpdateOperationsInput | string
   action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type PlatformAuditLogUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  actorId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorRole?: Prisma.StringFieldUpdateOperationsInput | string
   action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-}
-
-export type PlatformAuditLogListRelationFilter = {
-  every?: Prisma.PlatformAuditLogWhereInput
-  some?: Prisma.PlatformAuditLogWhereInput
-  none?: Prisma.PlatformAuditLogWhereInput
-}
-
-export type PlatformAuditLogOrderByRelationAggregateInput = {
-  _count?: Prisma.SortOrder
 }
 
 export type PlatformAuditLogCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  actorUserId?: Prisma.SortOrder
+  actorId?: Prisma.SortOrder
+  actorRole?: Prisma.SortOrder
   action?: Prisma.SortOrder
-  targetType?: Prisma.SortOrder
   targetId?: Prisma.SortOrder
   metadata?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -339,225 +327,76 @@ export type PlatformAuditLogCountOrderByAggregateInput = {
 
 export type PlatformAuditLogMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  actorUserId?: Prisma.SortOrder
+  actorId?: Prisma.SortOrder
+  actorRole?: Prisma.SortOrder
   action?: Prisma.SortOrder
-  targetType?: Prisma.SortOrder
   targetId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type PlatformAuditLogMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  actorUserId?: Prisma.SortOrder
+  actorId?: Prisma.SortOrder
+  actorRole?: Prisma.SortOrder
   action?: Prisma.SortOrder
-  targetType?: Prisma.SortOrder
   targetId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-}
-
-export type PlatformAuditLogCreateNestedManyWithoutActorInput = {
-  create?: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput> | Prisma.PlatformAuditLogCreateWithoutActorInput[] | Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput[]
-  connectOrCreate?: Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput | Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput[]
-  createMany?: Prisma.PlatformAuditLogCreateManyActorInputEnvelope
-  connect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-}
-
-export type PlatformAuditLogUncheckedCreateNestedManyWithoutActorInput = {
-  create?: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput> | Prisma.PlatformAuditLogCreateWithoutActorInput[] | Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput[]
-  connectOrCreate?: Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput | Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput[]
-  createMany?: Prisma.PlatformAuditLogCreateManyActorInputEnvelope
-  connect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-}
-
-export type PlatformAuditLogUpdateManyWithoutActorNestedInput = {
-  create?: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput> | Prisma.PlatformAuditLogCreateWithoutActorInput[] | Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput[]
-  connectOrCreate?: Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput | Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput[]
-  upsert?: Prisma.PlatformAuditLogUpsertWithWhereUniqueWithoutActorInput | Prisma.PlatformAuditLogUpsertWithWhereUniqueWithoutActorInput[]
-  createMany?: Prisma.PlatformAuditLogCreateManyActorInputEnvelope
-  set?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  disconnect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  delete?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  connect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  update?: Prisma.PlatformAuditLogUpdateWithWhereUniqueWithoutActorInput | Prisma.PlatformAuditLogUpdateWithWhereUniqueWithoutActorInput[]
-  updateMany?: Prisma.PlatformAuditLogUpdateManyWithWhereWithoutActorInput | Prisma.PlatformAuditLogUpdateManyWithWhereWithoutActorInput[]
-  deleteMany?: Prisma.PlatformAuditLogScalarWhereInput | Prisma.PlatformAuditLogScalarWhereInput[]
-}
-
-export type PlatformAuditLogUncheckedUpdateManyWithoutActorNestedInput = {
-  create?: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput> | Prisma.PlatformAuditLogCreateWithoutActorInput[] | Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput[]
-  connectOrCreate?: Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput | Prisma.PlatformAuditLogCreateOrConnectWithoutActorInput[]
-  upsert?: Prisma.PlatformAuditLogUpsertWithWhereUniqueWithoutActorInput | Prisma.PlatformAuditLogUpsertWithWhereUniqueWithoutActorInput[]
-  createMany?: Prisma.PlatformAuditLogCreateManyActorInputEnvelope
-  set?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  disconnect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  delete?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  connect?: Prisma.PlatformAuditLogWhereUniqueInput | Prisma.PlatformAuditLogWhereUniqueInput[]
-  update?: Prisma.PlatformAuditLogUpdateWithWhereUniqueWithoutActorInput | Prisma.PlatformAuditLogUpdateWithWhereUniqueWithoutActorInput[]
-  updateMany?: Prisma.PlatformAuditLogUpdateManyWithWhereWithoutActorInput | Prisma.PlatformAuditLogUpdateManyWithWhereWithoutActorInput[]
-  deleteMany?: Prisma.PlatformAuditLogScalarWhereInput | Prisma.PlatformAuditLogScalarWhereInput[]
-}
-
-export type PlatformAuditLogCreateWithoutActorInput = {
-  id?: string
-  action: string
-  targetType?: string | null
-  targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Date | string
-}
-
-export type PlatformAuditLogUncheckedCreateWithoutActorInput = {
-  id?: string
-  action: string
-  targetType?: string | null
-  targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Date | string
-}
-
-export type PlatformAuditLogCreateOrConnectWithoutActorInput = {
-  where: Prisma.PlatformAuditLogWhereUniqueInput
-  create: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput>
-}
-
-export type PlatformAuditLogCreateManyActorInputEnvelope = {
-  data: Prisma.PlatformAuditLogCreateManyActorInput | Prisma.PlatformAuditLogCreateManyActorInput[]
-  skipDuplicates?: boolean
-}
-
-export type PlatformAuditLogUpsertWithWhereUniqueWithoutActorInput = {
-  where: Prisma.PlatformAuditLogWhereUniqueInput
-  update: Prisma.XOR<Prisma.PlatformAuditLogUpdateWithoutActorInput, Prisma.PlatformAuditLogUncheckedUpdateWithoutActorInput>
-  create: Prisma.XOR<Prisma.PlatformAuditLogCreateWithoutActorInput, Prisma.PlatformAuditLogUncheckedCreateWithoutActorInput>
-}
-
-export type PlatformAuditLogUpdateWithWhereUniqueWithoutActorInput = {
-  where: Prisma.PlatformAuditLogWhereUniqueInput
-  data: Prisma.XOR<Prisma.PlatformAuditLogUpdateWithoutActorInput, Prisma.PlatformAuditLogUncheckedUpdateWithoutActorInput>
-}
-
-export type PlatformAuditLogUpdateManyWithWhereWithoutActorInput = {
-  where: Prisma.PlatformAuditLogScalarWhereInput
-  data: Prisma.XOR<Prisma.PlatformAuditLogUpdateManyMutationInput, Prisma.PlatformAuditLogUncheckedUpdateManyWithoutActorInput>
-}
-
-export type PlatformAuditLogScalarWhereInput = {
-  AND?: Prisma.PlatformAuditLogScalarWhereInput | Prisma.PlatformAuditLogScalarWhereInput[]
-  OR?: Prisma.PlatformAuditLogScalarWhereInput[]
-  NOT?: Prisma.PlatformAuditLogScalarWhereInput | Prisma.PlatformAuditLogScalarWhereInput[]
-  id?: Prisma.StringFilter<"PlatformAuditLog"> | string
-  actorUserId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
-  action?: Prisma.StringFilter<"PlatformAuditLog"> | string
-  targetType?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
-  targetId?: Prisma.StringNullableFilter<"PlatformAuditLog"> | string | null
-  metadata?: Prisma.JsonFilter<"PlatformAuditLog">
-  createdAt?: Prisma.DateTimeFilter<"PlatformAuditLog"> | Date | string
-}
-
-export type PlatformAuditLogCreateManyActorInput = {
-  id?: string
-  action: string
-  targetType?: string | null
-  targetId?: string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Date | string
-}
-
-export type PlatformAuditLogUpdateWithoutActorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-}
-
-export type PlatformAuditLogUncheckedUpdateWithoutActorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-}
-
-export type PlatformAuditLogUncheckedUpdateManyWithoutActorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  action?: Prisma.StringFieldUpdateOperationsInput | string
-  targetType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  targetId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
 
 export type PlatformAuditLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  actorUserId?: boolean
+  actorId?: boolean
+  actorRole?: boolean
   action?: boolean
-  targetType?: boolean
   targetId?: boolean
   metadata?: boolean
   createdAt?: boolean
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
 }, ExtArgs["result"]["platformAuditLog"]>
 
 export type PlatformAuditLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  actorUserId?: boolean
+  actorId?: boolean
+  actorRole?: boolean
   action?: boolean
-  targetType?: boolean
   targetId?: boolean
   metadata?: boolean
   createdAt?: boolean
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
 }, ExtArgs["result"]["platformAuditLog"]>
 
 export type PlatformAuditLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  actorUserId?: boolean
+  actorId?: boolean
+  actorRole?: boolean
   action?: boolean
-  targetType?: boolean
   targetId?: boolean
   metadata?: boolean
   createdAt?: boolean
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
 }, ExtArgs["result"]["platformAuditLog"]>
 
 export type PlatformAuditLogSelectScalar = {
   id?: boolean
-  actorUserId?: boolean
+  actorId?: boolean
+  actorRole?: boolean
   action?: boolean
-  targetType?: boolean
   targetId?: boolean
   metadata?: boolean
   createdAt?: boolean
 }
 
-export type PlatformAuditLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "actorUserId" | "action" | "targetType" | "targetId" | "metadata" | "createdAt", ExtArgs["result"]["platformAuditLog"]>
-export type PlatformAuditLogInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
-}
-export type PlatformAuditLogIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
-}
-export type PlatformAuditLogIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  actor?: boolean | Prisma.PlatformAuditLog$actorArgs<ExtArgs>
-}
+export type PlatformAuditLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "actorId" | "actorRole" | "action" | "targetId" | "metadata" | "createdAt", ExtArgs["result"]["platformAuditLog"]>
 
 export type $PlatformAuditLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PlatformAuditLog"
-  objects: {
-    actor: Prisma.$UserPayload<ExtArgs> | null
-  }
+  objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
-    actorUserId: string | null
+    actorId: string
+    actorRole: string
     action: string
-    targetType: string | null
     targetId: string | null
-    metadata: runtime.JsonValue
+    metadata: runtime.JsonValue | null
     createdAt: Date
   }, ExtArgs["result"]["platformAuditLog"]>
   composites: {}
@@ -953,7 +792,6 @@ readonly fields: PlatformAuditLogFieldRefs;
  */
 export interface Prisma__PlatformAuditLogClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  actor<T extends Prisma.PlatformAuditLog$actorArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformAuditLog$actorArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -984,9 +822,9 @@ export interface Prisma__PlatformAuditLogClient<T, Null = never, ExtArgs extends
  */
 export interface PlatformAuditLogFieldRefs {
   readonly id: Prisma.FieldRef<"PlatformAuditLog", 'String'>
-  readonly actorUserId: Prisma.FieldRef<"PlatformAuditLog", 'String'>
+  readonly actorId: Prisma.FieldRef<"PlatformAuditLog", 'String'>
+  readonly actorRole: Prisma.FieldRef<"PlatformAuditLog", 'String'>
   readonly action: Prisma.FieldRef<"PlatformAuditLog", 'String'>
-  readonly targetType: Prisma.FieldRef<"PlatformAuditLog", 'String'>
   readonly targetId: Prisma.FieldRef<"PlatformAuditLog", 'String'>
   readonly metadata: Prisma.FieldRef<"PlatformAuditLog", 'Json'>
   readonly createdAt: Prisma.FieldRef<"PlatformAuditLog", 'DateTime'>
@@ -1007,10 +845,6 @@ export type PlatformAuditLogFindUniqueArgs<ExtArgs extends runtime.Types.Extensi
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
   /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
-  /**
    * Filter, which PlatformAuditLog to fetch.
    */
   where: Prisma.PlatformAuditLogWhereUniqueInput
@@ -1029,10 +863,6 @@ export type PlatformAuditLogFindUniqueOrThrowArgs<ExtArgs extends runtime.Types.
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
   /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
-  /**
    * Filter, which PlatformAuditLog to fetch.
    */
   where: Prisma.PlatformAuditLogWhereUniqueInput
@@ -1050,10 +880,6 @@ export type PlatformAuditLogFindFirstArgs<ExtArgs extends runtime.Types.Extensio
    * Omit specific fields from the PlatformAuditLog
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
   /**
    * Filter, which PlatformAuditLog to fetch.
    */
@@ -1103,10 +929,6 @@ export type PlatformAuditLogFindFirstOrThrowArgs<ExtArgs extends runtime.Types.E
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
   /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
-  /**
    * Filter, which PlatformAuditLog to fetch.
    */
   where?: Prisma.PlatformAuditLogWhereInput
@@ -1154,10 +976,6 @@ export type PlatformAuditLogFindManyArgs<ExtArgs extends runtime.Types.Extension
    * Omit specific fields from the PlatformAuditLog
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
   /**
    * Filter, which PlatformAuditLogs to fetch.
    */
@@ -1207,10 +1025,6 @@ export type PlatformAuditLogCreateArgs<ExtArgs extends runtime.Types.Extensions.
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
   /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
-  /**
    * The data needed to create a PlatformAuditLog.
    */
   data: Prisma.XOR<Prisma.PlatformAuditLogCreateInput, Prisma.PlatformAuditLogUncheckedCreateInput>
@@ -1244,10 +1058,6 @@ export type PlatformAuditLogCreateManyAndReturnArgs<ExtArgs extends runtime.Type
    */
   data: Prisma.PlatformAuditLogCreateManyInput | Prisma.PlatformAuditLogCreateManyInput[]
   skipDuplicates?: boolean
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1262,10 +1072,6 @@ export type PlatformAuditLogUpdateArgs<ExtArgs extends runtime.Types.Extensions.
    * Omit specific fields from the PlatformAuditLog
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
   /**
    * The data needed to update a PlatformAuditLog.
    */
@@ -1318,10 +1124,6 @@ export type PlatformAuditLogUpdateManyAndReturnArgs<ExtArgs extends runtime.Type
    * Limit how many PlatformAuditLogs to update.
    */
   limit?: number
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1336,10 +1138,6 @@ export type PlatformAuditLogUpsertArgs<ExtArgs extends runtime.Types.Extensions.
    * Omit specific fields from the PlatformAuditLog
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
   /**
    * The filter to search for the PlatformAuditLog to update in case it exists.
    */
@@ -1367,10 +1165,6 @@ export type PlatformAuditLogDeleteArgs<ExtArgs extends runtime.Types.Extensions.
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
   /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
-  /**
    * Filter which PlatformAuditLog to delete.
    */
   where: Prisma.PlatformAuditLogWhereUniqueInput
@@ -1391,25 +1185,6 @@ export type PlatformAuditLogDeleteManyArgs<ExtArgs extends runtime.Types.Extensi
 }
 
 /**
- * PlatformAuditLog.actor
- */
-export type PlatformAuditLog$actorArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the User
-   */
-  select?: Prisma.UserSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the User
-   */
-  omit?: Prisma.UserOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.UserInclude<ExtArgs> | null
-  where?: Prisma.UserWhereInput
-}
-
-/**
  * PlatformAuditLog without action
  */
 export type PlatformAuditLogDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1421,8 +1196,4 @@ export type PlatformAuditLogDefaultArgs<ExtArgs extends runtime.Types.Extensions
    * Omit specific fields from the PlatformAuditLog
    */
   omit?: Prisma.PlatformAuditLogOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.PlatformAuditLogInclude<ExtArgs> | null
 }

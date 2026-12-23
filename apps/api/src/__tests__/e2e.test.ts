@@ -9,6 +9,9 @@ import { buildPushNotificationPayload, dispatchPushNotification } from '../utils
 vi.mock('../lib/prisma', () => {
   const users = new Map<string, any>();
   const wallets = new Map<string, any>();
+  const workspaces = new Map<string, any>();
+  const subscriptions = new Map<string, any>();
+  const monitoredAddresses = new Map<string, any>();
   const payments = new Map<string, any>();
   const webhooks = new Map<string, any>();
 
@@ -30,6 +33,16 @@ vi.mock('../lib/prisma', () => {
         const user = { id: `usr-${Date.now()}`, email: data.email, createdAt: new Date() };
         users.set(data.email, user);
         return user;
+      }),
+    },
+    workspace: {
+      findFirst: vi.fn().mockImplementation(async ({ where }) => {
+        return Array.from(workspaces.values()).find((workspace) => workspace.ownerId === where.ownerId) || null;
+      }),
+      create: vi.fn().mockImplementation(async ({ data }) => {
+        const workspace = { id: `ws-${Date.now()}`, ...data, createdAt: new Date() };
+        workspaces.set(workspace.id, workspace);
+        return workspace;
       }),
     },
     wallet: {
@@ -56,6 +69,26 @@ vi.mock('../lib/prisma', () => {
         return Array.from(wallets.values()).filter((w) => w.userId === where.userId);
       }),
     },
+    monitoredAddress: {
+      upsert: vi.fn().mockImplementation(async ({ where, create }) => {
+        const existing = monitoredAddresses.get(where.publicKey);
+        if (existing) return existing;
+        const address = { id: `mon-${Date.now()}`, ...create };
+        monitoredAddresses.set(where.publicKey, address);
+        return address;
+      }),
+    },
+    workspaceWalletSubscription: {
+      upsert: vi.fn().mockImplementation(async ({ where, create }) => {
+        const key = `${where.workspaceId_publicKey.workspaceId}:${where.workspaceId_publicKey.publicKey}`;
+        const existing = subscriptions.get(key);
+        if (existing) return existing;
+        const subscription = { id: `sub-${Date.now()}`, ...create };
+        subscriptions.set(key, subscription);
+        return subscription;
+      }),
+    },
+    $transaction: vi.fn().mockImplementation(async (callback) => callback(mockPrisma)),
     payment: {
       findUnique: vi.fn().mockImplementation(async ({ where }) => {
         if (where.txHash) return payments.get(where.txHash) || null;

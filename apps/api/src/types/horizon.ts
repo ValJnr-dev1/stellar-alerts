@@ -40,11 +40,8 @@ export interface HorizonPaymentRecord extends HorizonOperationBase {
   from: string;
   /** Receiver's public key. */
   to: string;
-  /** Receiver's full `M...` muxed address, present only when the destination was muxed (CAP-0027). */
-  to_muxed?: string;
   /** Transaction memo (text memos only; binary memos are omitted). */
   memo?: string;
-  memo_type?: string;
 }
 
 // ── create_account (funded from funder -> new account) ─────────────────────

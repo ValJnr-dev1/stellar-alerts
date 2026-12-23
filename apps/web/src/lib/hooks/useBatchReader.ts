@@ -11,10 +11,7 @@ import { WalletAdapter } from '../adapters/wallet.adapter';
 import { PaymentAdapter } from '../adapters/payment.adapter';
 import { BatchReader } from '../batch/batch-reader';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:3001';
+const API_BASE_URL = 'http://localhost:3001';
 const DEFAULT_CACHE_TTL_MS = 30000; // 30 seconds
 
 export function useBatchReader(cacheTtlMs = DEFAULT_CACHE_TTL_MS) {
