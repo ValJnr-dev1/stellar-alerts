@@ -13,6 +13,7 @@ import { WalletAdapter } from '@/lib/adapters/wallet.adapter';
 import { NotificationsAdapter } from '@/lib/adapters/notifications.adapter';
 import { useBatchReader } from '@/lib/hooks/useBatchReader';
 import { WorkspaceSwitcher } from '@/components/workspace/WorkspaceSwitcher';
+import { useNetwork } from '@/lib/network-context';
 import {
   EXPERIENCES,
   getNavItemsForExperience,
@@ -114,6 +115,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     selectExperience,
     toggleSidebarCollapsed,
   } = useWorkspaceMode();
+  const { isTestnet, isMainnet, setNetwork } = useNetwork();
+  const isProjectWorkspace = activeWorkspace.type === 'project';
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
@@ -367,6 +370,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Network Switcher (#1084) — Project workspaces scope testnet vs
+                public mainnet. Hidden for personal/business workspaces. */}
+            {isProjectWorkspace && (
+              <div
+                role="group"
+                aria-label="Stellar network"
+                data-testid="network-switcher"
+                className="inline-flex items-center rounded-full border border-white/10 bg-white/5 p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => setNetwork('testnet')}
+                  aria-pressed={isTestnet}
+                  data-testid="network-switcher-testnet"
+                  title="Scope this workspace to Stellar Testnet"
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
+                    isTestnet
+                      ? 'bg-amber-400 text-black shadow-[0_0_18px_rgba(251,191,36,0.6)]'
+                      : 'text-amber-300/70 hover:text-amber-200'
+                  }`}
+                >
+                  TESTNET
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNetwork('public')}
+                  aria-pressed={isMainnet}
+                  data-testid="network-switcher-mainnet"
+                  title="Scope this workspace to Public Mainnet"
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
+                    isMainnet
+                      ? 'bg-emerald-400 text-black shadow-[0_0_18px_rgba(52,211,153,0.6)]'
+                      : 'text-emerald-300/70 hover:text-emerald-200'
+                  }`}
+                >
+                  MAINNET
+                </button>
               </div>
             )}
           </div>
@@ -662,11 +705,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Auth + active workspace header builder sourced from NextAuth session & active workspace. */
+/** Auth + active workspace + network header builder sourced from NextAuth session & active workspace. */
 function useSessionHeaders(activeWorkspaceId: string) {
   const { data: session } = useSession();
+  const { getNetworkHeaders } = useNetwork();
   return () => {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...getNetworkHeaders() };
     const accessToken = session?.accessToken;
     if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
     if (activeWorkspaceId) headers['X-Workspace-Id'] = activeWorkspaceId;

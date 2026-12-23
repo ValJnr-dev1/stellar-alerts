@@ -210,5 +210,7 @@ export const listSimulationsQuerySchema = z.object({
   // Optional filter so an operator can scope to the concerning results.
   band: z.enum(['SAFE', 'LOW', 'MODERATE', 'HIGH', 'CRITICAL']).optional(),
   sourceAccount: z.string().min(1).max(56).optional(),
+  // Issue #1084: optional network filter; falls back to X-Stellar-Network scope.
+  network: z.enum(SIMULATION_NETWORKS).optional(),
 });
 export type ListSimulationsQuery = z.infer<typeof listSimulationsQuerySchema>;

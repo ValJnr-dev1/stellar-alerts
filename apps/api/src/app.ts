@@ -37,6 +37,7 @@ import { getWellKnownStellarAlertsMetadata } from "./modules/webhooks/ed25519-si
 import { accountRoutes } from "./modules/account/account.routes";
 import { registerSecurityHeaders } from "./middleware/security.middleware";
 import { registerCorrelation } from "./middleware/correlation.middleware";
+import { registerNetworkScope } from "./middleware/network-scope.middleware";
 import { sorobanStateRoutes } from "./modules/soroban-state/soroban-state.routes";
 import { wasmAnalyzerRoutes } from "./modules/wasm-analyzer/wasm-analyzer.routes";
 import { notificationsRoutes } from "./modules/notifications/notifications.routes";
@@ -203,6 +204,8 @@ export const buildApp = async () => {
   // than scoped to a plugin encapsulation boundary.
   await registerCorrelation(app);
   await registerSecurityHeaders(app);
+  // Issue #1084: validate X-Stellar-Network and attach the request network scope.
+  await registerNetworkScope(app);
   app.addHook('onRequest', loadShedderMiddleware(new AdaptiveLoadShedder()));
   // Deprecation/Sunset/Link headers for declared lifecycle operations (#1208).
   applyLifecycleHeaders(app);

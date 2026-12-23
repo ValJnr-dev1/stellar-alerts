@@ -1322,6 +1322,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 56
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "TESTNET",
+              "FUTURENET"
+            ]
           }
         },
         "required": [

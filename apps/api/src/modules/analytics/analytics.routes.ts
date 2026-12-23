@@ -91,7 +91,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
       walletId,
       userId,
       workspaceId: workspaceId || undefined,
-      network: stellarNetwork.profile,
+      // Issue #1084: scope network-aware queries to the X-Stellar-Network header.
+      network: request.networkScope?.profile ?? stellarNetwork.profile,
       from: start,
       to: end,
       cursor: cursor || undefined,

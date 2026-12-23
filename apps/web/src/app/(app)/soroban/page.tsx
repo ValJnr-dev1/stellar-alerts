@@ -6,6 +6,7 @@ import { ContractStorageExplorer } from '@/components/soroban/ContractStorageExp
 import { SorobanSimulationSandbox } from '@/components/dashboard/SorobanSimulationSandbox';
 import { AuthTreeInspector } from '@/components/soroban/AuthTreeInspector';
 import { useWorkspaceMode } from '@/lib/workspace-mode';
+import { useNetwork } from '@/lib/network-context';
 import { isValidSorobanContractId, sorobanWatchedContractStorageKey, truncateLongXdr } from './soroban-helpers';
 
 const DEFAULT_CONTRACT_ID = 'CCONTRACTSAC2222222222222222222222222222222222222222222';
@@ -42,6 +43,7 @@ function SorobanInspectorWorkspace({
   canReadContracts: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<'inspector' | 'storage' | 'simulation' | 'auth-tree'>('inspector');
+  const { getExplorerUrl } = useNetwork();
   const [lookupContractId, setLookupContractId] = useState(DEFAULT_CONTRACT_ID);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [copiedXdrId, setCopiedXdrId] = useState<string | null>(null);
@@ -108,7 +110,7 @@ function SorobanInspectorWorkspace({
             </p>
           </div>
           <a
-            href={`https://stellar.expert/explorer/testnet/contract/${lookupContractId}`}
+            href={getExplorerUrl('contract', lookupContractId)}
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-indigo-400 hover:text-indigo-300 font-mono underline underline-offset-2 flex items-center gap-1"
