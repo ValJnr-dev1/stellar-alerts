@@ -9,6 +9,7 @@ vi.mock('../../../lib/queue', () => ({ enqueue: sideEffects.enqueue, addJob: sid
 vi.stubGlobal('fetch', sideEffects.fetch);
 
 import {
+  BACKTEST_NOISY_THRESHOLD_PER_DAY,
   BacktestReplayEngine,
   type BacktestPaymentSource,
   type BacktestRange,
@@ -88,6 +89,7 @@ describe('BacktestReplayEngine (integration over seeded ledger fixture)', () => 
       evaluationErrors: 0,
       // observed span: 02:10 on Jan 1 -> 02:00 on Jan 4 = 2.9931 days; 4 / 2.9931 = 1.3364
       averageMatchesPerDay: 1.3364,
+      isNoisy: false,
       sampleMatches: [
         expect.objectContaining({ paymentId: 'pay-2', txHash: 'tx-2', amount: '150', ledger: null }),
         expect.objectContaining({ paymentId: 'pay-4', memo: 'invoice-77' }),
@@ -183,6 +185,49 @@ describe('BacktestReplayEngine (integration over seeded ledger fixture)', () => 
     await expect(
       engine.run(baseRule, RANGE, { userId: USER }, { maxEvents: 3 }),
     ).rejects.toMatchObject({ code: 'BACKTEST_RANGE_TOO_LARGE' });
+  });
+
+  it('flags a rule as noisy once average matches/day reaches the threshold', async () => {
+    class DenseSource implements BacktestPaymentSource {
+      async *stream() {
+        // 60 matching payments inside a single day: 60/day, over the threshold.
+        for (let i = 0; i < 60; i++) {
+          yield payment(100 + i, {
+            amount: '150',
+            receivedAt: `2026-02-01T${String(i % 24).padStart(2, '0')}:00:00.000Z`,
+          });
+        }
+      }
+    }
+    const engine = new BacktestReplayEngine(new DenseSource());
+    const report = await engine.run(
+      baseRule,
+      { from: new Date('2026-02-01T00:00:00Z'), to: new Date('2026-02-01T23:59:59Z') },
+      { userId: USER, walletId: WALLET },
+    );
+    expect(report.averageMatchesPerDay).toBeGreaterThanOrEqual(BACKTEST_NOISY_THRESHOLD_PER_DAY);
+    expect(report.isNoisy).toBe(true);
+  });
+
+  it('does not flag a rule just under the noisy threshold', async () => {
+    class SparseSource implements BacktestPaymentSource {
+      async *stream() {
+        for (let i = 0; i < 49; i++) {
+          yield payment(200 + i, {
+            amount: '150',
+            receivedAt: `2026-02-01T${String(i % 24).padStart(2, '0')}:00:00.000Z`,
+          });
+        }
+      }
+    }
+    const engine = new BacktestReplayEngine(new SparseSource());
+    const report = await engine.run(
+      baseRule,
+      { from: new Date('2026-02-01T00:00:00Z'), to: new Date('2026-02-01T23:59:59Z') },
+      { userId: USER, walletId: WALLET },
+    );
+    expect(report.averageMatchesPerDay).toBeLessThan(BACKTEST_NOISY_THRESHOLD_PER_DAY);
+    expect(report.isNoisy).toBe(false);
   });
 
   it('has zero side effects: no queueing or outbound network calls', async () => {

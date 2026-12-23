@@ -8,6 +8,8 @@ import {
   RuleOperator,
   FIELD_OPTIONS,
 } from './ConditionBlock';
+import { RuleBacktestDrawer } from './RuleBacktestDrawer';
+import { useWorkspaceMode } from '@/lib/workspace-mode';
 
 export type LogicalOperator = 'AND' | 'OR';
 
@@ -207,6 +209,11 @@ export const VisualRuleBuilder: React.FC<VisualRuleBuilderProps> = ({
   // Dry run state
   const [dryRunLoading, setDryRunLoading] = useState(false);
   const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
+
+  // Historical backtest drawer (#1132)
+  const [isBacktestOpen, setIsBacktestOpen] = useState(false);
+  const { can } = useWorkspaceMode();
+  const canBacktest = can('rules:read');
 
   // Group & Condition Management functions
   const updateGroupInTree = (
@@ -543,6 +550,17 @@ export const VisualRuleBuilder: React.FC<VisualRuleBuilderProps> = ({
               Dry Run (1,000 Tx)
             </button>
 
+            {canBacktest && (
+              <button
+                type="button"
+                onClick={() => setIsBacktestOpen(true)}
+                data-testid="open-rule-backtest"
+                className="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs font-bold text-cyan-200 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                Backtest Against History
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => onSave?.(generateAST())}
@@ -751,6 +769,14 @@ export const VisualRuleBuilder: React.FC<VisualRuleBuilderProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {isBacktestOpen && (
+        <RuleBacktestDrawer
+          schema={generateAST()}
+          isOpen={isBacktestOpen}
+          onClose={() => setIsBacktestOpen(false)}
+        />
       )}
     </div>
   );
