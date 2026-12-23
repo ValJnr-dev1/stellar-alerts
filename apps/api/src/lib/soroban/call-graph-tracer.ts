@@ -1,4 +1,4 @@
-import { Address, scValToNative, xdr } from 'stellar-sdk';
+import { Address, scValToNative, xdr } from "stellar-sdk";
 
 /**
  * Soroban cross-contract invocation call graph tracer (#725).
@@ -30,9 +30,10 @@ import { Address, scValToNative, xdr } from 'stellar-sdk';
 export const CALL_GRAPH_MAX_DEPTH = 32;
 export const CALL_GRAPH_MAX_NODES = 2000;
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-export type CallStatus = 'returned' | 'unresolved';
+export type CallStatus = "returned" | "unresolved";
 
 export interface CallGraphNode {
   /** Dot-separated position, e.g. `0.1` = root's second call. */
@@ -63,12 +64,12 @@ export interface CallGraphTraceResult {
 export class CallGraphTraceError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'CallGraphTraceError';
+    this.name = "CallGraphTraceError";
   }
 }
 
 function decodeTopicSymbol(topic: xdr.ScVal): string | null {
-  return topic.switch().name === 'scvSymbol' ? topic.sym().toString() : null;
+  return topic.switch().name === "scvSymbol" ? topic.sym().toString() : null;
 }
 
 function decodeContractId(contractId: unknown): string | null {
@@ -76,25 +77,27 @@ function decodeContractId(contractId: unknown): string | null {
   try {
     return Address.contract(contractId).toString();
   } catch {
-    return contractId.toString('hex');
+    return contractId.toString("hex");
   }
 }
 
 function toJson(value: unknown, depth = 0): JsonValue {
-  if (depth > 64) return '[nested too deep]';
+  if (depth > 64) return "[nested too deep]";
   if (value === null || value === undefined) return null;
-  if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
-  if (value instanceof Uint8Array) return Buffer.from(value).toString('hex');
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number")
+    return Number.isFinite(value) ? value : String(value);
+  if (value instanceof Uint8Array) return Buffer.from(value).toString("hex");
   if (value instanceof Address) return value.toString();
   if (Array.isArray(value)) return value.map((item) => toJson(item, depth + 1));
   if (value instanceof Map) {
     const out: Record<string, JsonValue> = {};
-    for (const [k, v] of value) out[String(toJson(k, depth + 1))] = toJson(v, depth + 1);
+    for (const [k, v] of value)
+      out[String(toJson(k, depth + 1))] = toJson(v, depth + 1);
     return out;
   }
-  if (typeof value === 'object') {
+  if (typeof value === "object") {
     const out: Record<string, JsonValue> = {};
     for (const [k, v] of Object.entries(value)) out[k] = toJson(v, depth + 1);
     return out;
@@ -102,11 +105,11 @@ function toJson(value: unknown, depth = 0): JsonValue {
   return String(value);
 }
 
-function decodeScValSafe(value: xdr.ScVal): JsonValue {
+export function decodeScValSafe(value: xdr.ScVal): JsonValue {
   try {
     return toJson(scValToNative(value));
   } catch {
-    return value.toXDR('base64');
+    return value.toXDR("base64");
   }
 }
 
@@ -126,8 +129,20 @@ export function traceCallGraph(
   events: readonly xdr.DiagnosticEvent[],
   options: { maxDepth?: number; maxNodes?: number } = {},
 ): CallGraphTraceResult {
-  const maxDepth = Math.max(1, Math.min(CALL_GRAPH_MAX_DEPTH, Math.floor(options.maxDepth ?? CALL_GRAPH_MAX_DEPTH)));
-  const maxNodes = Math.max(1, Math.min(CALL_GRAPH_MAX_NODES, Math.floor(options.maxNodes ?? CALL_GRAPH_MAX_NODES)));
+  const maxDepth = Math.max(
+    1,
+    Math.min(
+      CALL_GRAPH_MAX_DEPTH,
+      Math.floor(options.maxDepth ?? CALL_GRAPH_MAX_DEPTH),
+    ),
+  );
+  const maxNodes = Math.max(
+    1,
+    Math.min(
+      CALL_GRAPH_MAX_NODES,
+      Math.floor(options.maxNodes ?? CALL_GRAPH_MAX_NODES),
+    ),
+  );
 
   const roots: CallGraphNode[] = [];
   const stack: PendingCall[] = [];
@@ -148,12 +163,15 @@ export function traceCallGraph(
 
     const topics = v0.topics();
     const kind = topics.length > 0 ? decodeTopicSymbol(topics[0]) : null;
-    if (kind !== 'fn_call' && kind !== 'fn_return') continue;
+    if (kind !== "fn_call" && kind !== "fn_return") continue;
 
-    const functionName = topics.length > 2 ? decodeTopicSymbol(topics[2]) ?? '<unknown>' : '<unknown>';
+    const functionName =
+      topics.length > 2
+        ? (decodeTopicSymbol(topics[2]) ?? "<unknown>")
+        : "<unknown>";
     const contractId = decodeContractId(diagEvent.event().contractId());
 
-    if (kind === 'fn_call') {
+    if (kind === "fn_call") {
       if (nodeCount >= maxNodes || stack.length >= maxDepth) {
         truncated = true;
         continue;
@@ -165,7 +183,9 @@ export function traceCallGraph(
       childCounters.length = depth + 1; // reset deeper counters when we pop back up to this depth
 
       const parent = stack[stack.length - 1];
-      const id = parent ? `${parent.node.id}.${parentChildIndex}` : String(parentChildIndex);
+      const id = parent
+        ? `${parent.node.id}.${parentChildIndex}`
+        : String(parentChildIndex);
 
       const decodedData = decodeScValSafe(v0.data());
       const node: CallGraphNode = {
@@ -175,7 +195,7 @@ export function traceCallGraph(
         functionName,
         args: Array.isArray(decodedData) ? decodedData : [decodedData],
         returnValue: null,
-        status: 'unresolved',
+        status: "unresolved",
         inSuccessfulContractCall: diagEvent.inSuccessfulContractCall(),
         resourceUsage: null,
         children: [],
@@ -193,12 +213,16 @@ export function traceCallGraph(
     } else {
       // fn_return
       const top = stack[stack.length - 1];
-      if (!top || top.functionName !== functionName || top.contractId !== contractId) {
+      if (
+        !top ||
+        top.functionName !== functionName ||
+        top.contractId !== contractId
+      ) {
         unmatchedReturns += 1;
         continue;
       }
       top.node.returnValue = decodeScValSafe(v0.data());
-      top.node.status = 'returned';
+      top.node.status = "returned";
       stack.pop();
     }
   }
@@ -222,11 +246,15 @@ export function traceCallGraph(
  */
 export function attachResourceUsage(
   node: CallGraphNode,
-  estimate: (node: CallGraphNode) => { cpuInstructions: number; memoryBytes: number } | null,
+  estimate: (
+    node: CallGraphNode,
+  ) => { cpuInstructions: number; memoryBytes: number } | null,
 ): CallGraphNode {
   return {
     ...node,
     resourceUsage: estimate(node),
-    children: node.children.map((child) => attachResourceUsage(child, estimate)),
+    children: node.children.map((child) =>
+      attachResourceUsage(child, estimate),
+    ),
   };
 }
