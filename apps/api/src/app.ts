@@ -1,3 +1,20 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import { env } from './config/env';
+import prismaPlugin from './plugins/prisma';
+import metricsPlugin from './plugins/metrics';
+import { authRoutes } from './modules/auth/auth.routes';
+import { walletsRoutes } from './modules/wallets/wallets.routes';
+import { paymentsRoutes } from './modules/payments/payments.routes';
+import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
+import { walletSecurityTimelineRoutes } from './modules/stellar/wallet-security-timeline.routes';
+import { unifiedSearchRoutes } from './modules/search/unified-search.routes';
+import { openApiOptions } from './openapi.config';
+
+export { openApiComponentSchemas, openApiOptions } from './openapi.config';
 import Fastify, { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -276,6 +293,8 @@ export const buildApp = async () => {
   app.register(paymentsRoutes);
   app.register(analyticsRoutes);
   app.register(webhooksRoutes);
+  app.register(walletSecurityTimelineRoutes);
+  app.register(unifiedSearchRoutes);
   app.register(webhookTransformRoutes);
   app.register(accountRoutes);
   app.register(notificationsRoutes);

@@ -18,11 +18,21 @@ model User {
   multisigSignerWatches MultisigSignerWatcher[]
   anchorWatches         AnchorTransactionWatch[]
   dexSwapWatches        DexSwapWatch[]
-  // Phase 7
-  treasurySweepConfigs  TreasurySweepConfig[]
-  posStores             PosStore[]
-  retainerSchedules     RetainerSchedule[]
-  workspaceContainments WorkspaceContainment[]
+  // #1217
+  walletSecurityEvents  WalletSecurityEvent[]
+}
+
+model Wallet {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  publicKey  String           @unique
+  label      String?
+  createdAt  DateTime         @default(now())
+  payments   Payment[]
+  cursor     IngestionCursor?
+  // #1217
+  securityEvents WalletSecurityEvent[]
   id                     String                  @id @default(cuid())
   email                  String                  @unique
   displayName            String?
@@ -796,184 +806,40 @@ model DexSwapEvent {
   @@index([ledgerSeq])
 }
 
-// ── #1156 Treasury Auto-Sweep ─────────────────────────────────────────────
+// ── #1217 Wallet Security Timeline ───────────────────────────────────────
 
-model TreasurySweepConfig {
-  id                 String                  @id @default(cuid())
-  userId             String
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  hotWalletKey       String
-  coldWalletKey      String
-  asset              String                  @default("XLM")
-  assetIssuer        String?
-  maxExposure        Decimal                 // upper balance ceiling — alert + propose sweep above this
-  minFloat           Decimal                 @default(10) // operational reserve floor
-  subentryCount      Int                     @default(0)
-  feeBufferXlm       Decimal                 @default(0.00001)
-  isActive           Boolean                 @default(true)
-  networkPassphrase  String                  @default("Test SDF Network ; September 2015")
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  proposals          TreasurySweepProposal[]
-
-  @@index([userId])
-  @@index([hotWalletKey])
-}
-
-model TreasurySweepProposal {
-  id             String              @id @default(cuid())
-  configId       String
-  config         TreasurySweepConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-  hotBalance     Decimal
-  sweepAmount    Decimal
-  reservedAmount Decimal
-  unsignedXdr    String
-  status         String              @default("pending") // pending | signed | submitted | expired
-  createdAt      DateTime            @default(now())
-  expiresAt      DateTime
-
-  @@index([configId])
-  @@index([status])
-}
-
-// ── #1154 POS Terminal ────────────────────────────────────────────────────
-
-model PosStore {
-  id        String        @id @default(cuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  address   String?
-  createdAt DateTime      @default(now())
-  terminals PosTerminal[]
-
-  @@index([userId])
-}
-
-model PosTerminal {
-  id          String     @id @default(cuid())
-  storeId     String
-  store       PosStore   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  label       String
-  /// Stellar muxed account uint64 ID for payment routing
-  muxedId     BigInt?
-  /// Deterministic memo prefix, e.g. "REG-01-"
-  memoPrefix  String?
-  /// Read-only token scoped to this terminal for cashier dashboard
-  readToken   String     @unique
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  shifts      PosShift[]
-
-  @@index([storeId])
-  @@index([muxedId])
-}
-
-model PosShift {
-  id           String            @id @default(cuid())
-  terminalId   String
-  terminal     PosTerminal       @relation(fields: [terminalId], references: [id], onDelete: Cascade)
-  cashierLabel String?
-  openedAt     DateTime          @default(now())
-  closedAt     DateTime?
-  status       String            @default("open") // open | closed
-  zReportJson  Json?
-  payments     PosShiftPayment[]
-
-  @@index([terminalId])
-  @@index([status])
-}
-
-model PosShiftPayment {
-  id          String   @id @default(cuid())
-  shiftId     String
-  shift       PosShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  txHash      String   @unique
-  amount      Decimal
-  asset       String
-  fromAddress String
-  memo        String?
-  receivedAt  DateTime
-  isRefund    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-
-  @@index([shiftId])
-}
-
-// ── #1150 Retainer Schedule ───────────────────────────────────────────────
-
-model RetainerSchedule {
-  id              String          @id @default(cuid())
+/// Supported event type keys:
+///   SIGNER_ADDED | SIGNER_REMOVED | SIGNER_WEIGHT_CHANGED
+///   ACCOUNT_MERGE | ACCOUNT_MERGE_SOURCE
+///   TRUSTLINE_AUTHORIZED | TRUSTLINE_DEAUTHORIZED | TRUSTLINE_CLAWBACK
+///   SPONSORSHIP_ESTABLISHED | SPONSORSHIP_REMOVED
+///   MANAGE_DATA_SET | MANAGE_DATA_REMOVED
+///   HOME_DOMAIN_CHANGED | THRESHOLDS_CHANGED | FLAGS_CHANGED
+model WalletSecurityEvent {
+  id              String   @id @default(cuid())
+  walletId        String
+  wallet          Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
   userId          String
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientAddress   String
-  clientLabel     String?
-  asset           String          @default("XLM")
-  assetIssuer     String?
-  expectedAmount  Decimal
-  amountTolerance Decimal         @default(0)
-  cadence         String          // weekly | biweekly | monthly | custom
-  customCron      String?
-  gracePeriodDays Int             @default(3)
-  memoMatch       String?
-  isActive        Boolean         @default(true)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  cycles          RetainerCycle[]
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventType       String
+  sourceType      String   // raw Horizon operation type
+  txHash          String
+  ledgerSeq       Int
+  operationIndex  Int      @default(0)
+  affectedAccount String?
+  detail          Json     // source-specific payload
+  severity        String   @default("info") // info | warning | critical
+  recordedAt      DateTime
+  createdAt       DateTime @default(now())
 
+  @@unique([txHash, ledgerSeq, operationIndex, eventType])
+  @@index([walletId])
   @@index([userId])
-  @@index([clientAddress])
-}
-
-model RetainerCycle {
-  id             String           @id @default(cuid())
-  scheduleId     String
-  schedule       RetainerSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  dueAt          DateTime
-  gracePeriodEnd DateTime
-  status         String           @default("pending") // pending | paid | overdue | partial
-  paidAt         DateTime?
-  paidAmount     Decimal?
-  txHash         String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-
-  @@index([scheduleId])
-  @@index([status])
-  @@index([dueAt])
-}
-
-// ── #1158 SecOps Containment ──────────────────────────────────────────────
-
-model WorkspaceContainment {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  incidentId    String
-  justification String
-  actions       String[] // SUSPEND_WEBHOOK_EGRESS | PAUSE_WATCHERS | REVOKE_ALL_SESSIONS | FULL_QUARANTINE
-  activatedBy   String
-  activatedAt   DateTime @default(now())
-  liftedAt      DateTime?
-  liftedBy      String?
-  isActive      Boolean  @default(true)
-
-  @@index([userId])
-  @@index([incidentId])
-  @@index([isActive])
-}
-
-model PlatformAuditLog {
-  id        String   @id @default(cuid())
-  eventType String
-  actorId   String
-  targetId  String?
-  payload   Json
-  createdAt DateTime @default(now())
-
   @@index([eventType])
-  @@index([actorId])
-  @@index([targetId])
+  @@index([ledgerSeq])
+  @@index([recordedAt])
+  @@index([severity])
+  @@index([txHash])
 // Audit record of security events and contract event replay attempts
 model SecurityAuditLog {
   id          String   @id @default(cuid())
